@@ -50,6 +50,13 @@
     <span class="muted" style="font-size:12px">C'est toi qui décides, quand tu veux fêter quelque chose. Le boss en cours devient spécial (ou un boss spécial apparaît s'il n'y en a pas). Rien n'est annoncé ni promis aux joueurs.</span>
   </div>
 
+  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+    <div class="label" style="color:#b58cff">Membres YouTube · code du mois</div>
+    <div id="mcinfo" class="soft" style="font-size:14px">Entre ta clé admin pour voir le code en cours.</div>
+    <div class="row-btn"><input id="mcnew" placeholder="Nouveau code (ex. TRESOR-JANV)" style="flex:1;text-transform:uppercase"><button class="btn small" id="mcsave">Enregistrer</button></div>
+    <span class="muted" style="font-size:12px">Publie le code dans un post réservé aux membres. Le membre le tape sur sa fiche : +25 % d'XP et badge Soutien pendant 30 jours. Change-le chaque mois.</span>
+  </div>
+
   <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px">
     <div class="row"><div class="label" style="color:var(--givre)">Mon héros de test</div><a class="muted" style="font-size:12px" href="index.html#fiche">Voir ma fiche</a></div>
     <div id="hero" class="soft" style="font-size:14px">Chargement…</div>
@@ -143,6 +150,13 @@ loadVideos(false);
 $('#auto').onchange = async () => { const j = await call('/api/admin/auto', 'POST', { on: $('#auto').checked }); if (j) { status(j.message, true); loadVideos(false); } };
 $('#evgo').onclick = async () => { const j = await call('/api/admin/event', 'POST', { mult: $('#evm').value, days: $('#evd').value, label: $('#evl').value || undefined }); if (j) status(j.message, true); };
 $('#evstop').onclick = async () => { const j = await call('/api/admin/event', 'POST', { days: 0 }); if (j) status(j.message, true); };
+async function loadCode() {
+  if (!$('#key').value) return;
+  const j = await call('/api/admin/member-code', 'GET'); if (!j) return;
+  $('#mcinfo').innerHTML = (j.code ? `Code en cours : <b>${esc(j.code.code)}</b>, valable jusqu'au ${new Date(j.code.until).toLocaleDateString('fr-FR')}` : 'Aucun code en cours.') + ` · ${j.supporters} soutien${j.supporters > 1 ? 's' : ''} actif${j.supporters > 1 ? 's' : ''}`;
+}
+$('#key').addEventListener('change', loadCode); loadCode();
+$('#mcsave').onclick = async () => { const j = await call('/api/admin/member-code', 'POST', { code: $('#mcnew').value }); if (j) { status(j.message, true); loadCode(); } };
 $('#spec').onclick = async () => { if (!confirm('Lancer un boss spécial ?')) return; const j = await call('/api/admin/special', 'POST', {}); if (j) status(j.message, true); };
 $('#endDead').onclick = async () => { if (!confirm('Déclarer le boss vaincu et distribuer le butin ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'dead' }); if (j) status(`Boss vaincu : ${j.rewarded} joueur(s) récompensé(s).`, true); };
 $('#endFled').onclick = async () => { if (!confirm('Faire fuir le boss ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'fled' }); if (j) status('Le boss a fui.', true); };
