@@ -124,7 +124,7 @@
           </div>
           <div class="boss-info">
             ${b.video ? `<div class="muted" style="font-size:13px">Réveillé par la vidéo <a href="${esc(b.video.url)}" target="_blank" rel="noopener" style="color:var(--text);font-weight:600">« ${esc(b.video.title)} »</a></div>` : ''}
-            <div class="row"><div><div class="serif" style="font-size:28px">${esc(b.name)}</div><div class="soft" style="font-size:14px">${esc(b.title)}${b.phases > 1 ? ` · phase ${b.phase}/2` : ''}</div></div>
+            <div class="row"><div><div class="serif" style="font-size:28px">${esc(b.name)}</div><div class="soft" style="font-size:14px">${esc(b.title)}${b.phases > 1 ? ` · phase ${b.phase}/2` : ''}</div>${b.special ? '<div style="color:var(--L);font-size:13px;font-weight:700;margin-top:4px">✦ Boss spécial · XP doublée · un butin en plus</div>' : ''}</div>
               <div style="text-align:right;font-size:13px" class="muted">${ends}<br>${fmt(b.participants)} joueur${b.participants > 1 ? 's' : ''}</div></div>
             <div class="bar"><div style="width:${pct}%"></div></div>
             <div class="row" style="font-size:12px"><span class="muted">${fmt(b.hp)} / ${fmt(b.hpMax)} PV</span><span>Faiblesse : ${weak}</span></div>
