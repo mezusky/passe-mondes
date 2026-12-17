@@ -106,7 +106,7 @@
     let queue = []; let sending = false; let lastClick = 0;
     const render = () => {
       const b = state.boss;
-      if (!b) { app.innerHTML = `<div class="card" style="padding:28px"><h2 style="margin:0 0 8px">Aucun boss pour l'instant</h2><p class="soft">Un boss apparaît quand une vidéo de la chaîne passe un palier de vues. Abonne-toi à la chaîne pour ne pas le rater… ou reviens plus tard !</p></div>`; return; }
+      if (!b) { app.innerHTML = `<div class="card" style="padding:28px"><h2 style="margin:0 0 8px">Aucun boss pour l'instant</h2><p class="soft">Un nouveau boss arrive avec chaque nouvelle vidéo de la chaîne. Reviens bientôt !</p></div>`; return; }
       const alive = b.status === 'active';
       const pct = Math.max(0, (b.hp / b.hpMax) * 100);
       const weak = b.noWeak ? '<span class="chip unk">Aucune</span> <span class="muted">tous les éléments se valent</span>' : b.weakness ? `<span class="chip ${b.weakness.el}">${EL[b.weakness.el]}</span> <span class="muted">${b.weakness.viaEsprit ? 'vue grâce à ton Éclat de l\'Esprit' : 'découverte par ' + esc(b.weakness.by)}</span>` : '<span class="chip unk">???</span> <span class="muted">à découvrir : essaie les trois éléments</span>';
