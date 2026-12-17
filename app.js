@@ -29,6 +29,7 @@
   }
   const bossImg = (kind) => `img/boss/${kind}.webp`;
   const itemImg = (key) => `img/objets/${key}.webp`;
+  const GHOST = { tete: 'bol_melon', cou: 'torchon_noue', bijou: 'bague_glacon', arme: 'cuillere_bois', relique: 'pelote_laine' };
   const heroImg = (hero, tier) => `img/heros/${hero}-${tier + 1}.webp`;
 
   async function loadMe() {
@@ -208,7 +209,7 @@
       const owned = m.items.filter((x) => DATA.items[x].slot === s);
       return `<div class="slot ${it ? 'full' : ''}" style="${it ? `border-color:var(--${it.rarity})` : ''}">
         <div class="label" style="font-size:10px">${DATA.slotNames[s]}</div>
-        ${it ? `<img class="ico" src="${itemImg(k)}" alt="">` : '<div class="ico" style="border:1px dashed #2e2e32"></div>'}
+        ${it ? `<img class="ico" src="${itemImg(k)}" alt="">` : `<img class="ico ghost" src="${itemImg(GHOST[s])}" alt="">`}
         <select data-slot="${s}" style="width:100%;font-size:12px;padding:5px"><option value="">${owned.length ? '— vide —' : 'aucun objet'}</option>${owned.map((x) => `<option value="${x}" ${x === k ? 'selected' : ''}>${esc(DATA.items[x].name)}</option>`).join('')}</select>
       </div>`;
     };
@@ -221,27 +222,27 @@
         <div><div class="bar xp"><div style="width:${m.xpNext ? (m.xp / m.xpNext) * 100 : 100}%"></div></div>
           <div class="row" style="font-size:12px;margin-top:6px"><span class="muted">${fmt(m.xp)} / ${fmt(m.xpNext)} XP</span><span class="muted">${next ? `${next[m.hero]} au niveau ${next.min}` : 'Palier maximum'}</span></div>
           ${m.rested ? `<div style="font-size:12px;color:#8fd0ff;margin-top:4px">XP de repos : ${fmt(m.rested)} (tes gains sont doublés)</div>` : ''}</div>
-        <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+        <div class="card acc" style="--acc:var(--foudre);padding:14px;display:flex;flex-direction:column;gap:10px">
           <div class="label">Personnaliser</div>
           <input id="ps" maxlength="24" value="${esc(m.pseudo)}">
-          <div style="display:flex;gap:8px"><button class="btn small" data-h="garcon" ${m.hero === 'garcon' ? 'style="border-color:#ededed"' : ''}>Garçon</button><button class="btn small" data-h="fille" ${m.hero === 'fille' ? 'style="border-color:#ededed"' : ''}>Fille</button><button class="btn small" id="sv" style="margin-left:auto">Enregistrer le pseudo</button></div>
+          <div style="display:flex;gap:8px"><button class="btn small" data-h="garcon" ${m.hero === 'garcon' ? 'style="border-color:#ededed"' : ''}>Garçon</button><button class="btn small" data-h="fille" ${m.hero === 'fille' ? 'style="border-color:#ededed"' : ''}>Fille</button><button class="btn small" id="sv" style="margin-left:auto">Enregistrer</button></div>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:16px">
-        <div class="card" style="padding:16px 18px"><div class="row"><div class="label">Équipement</div><div class="muted" style="font-size:12px">${esc(bonusTxt(m.bonus))}</div></div>
+        <div class="card acc" style="--acc:var(--L);padding:16px 18px"><div class="row"><div class="label">Équipement</div><div class="muted" style="font-size:12px">${esc(bonusTxt(m.bonus))}</div></div>
           <div class="grid-slots" style="margin-top:12px">${DATA.slots.map(slot).join('')}</div></div>
-        <div class="card" style="padding:16px 18px"><div class="row"><div class="label">Statistiques</div><div style="font-size:13px">${m.points ? `<b style="color:var(--L)">${m.points} point${m.points > 1 ? 's' : ''} à placer</b>` : '<span class="muted">1 point par niveau</span>'}</div></div>
-          ${[['force', 'Force', '+1 % de dégâts par point'], ['precision', 'Précision', '+0,2 % de critique par point'], ['fortune', 'Fortune', '+0,2 % de butin par point']].map(([k, n, d]) => `<div class="stat" style="margin-top:10px"><b>${n}</b><span class="muted" style="font-size:12px">${d}</span><span class="v">${m.stats[k]}</span>${m.points ? `<button class="btn small" data-st="${k}">+1</button>` : ''}</div>`).join('')}</div>
-        <div class="card" style="padding:16px 18px"><div class="row"><div class="label">Gantelet des Mondes</div><div class="muted" style="font-size:12px">${m.eclats.length} Éclat${m.eclats.length > 1 ? 's' : ''} d'Infini sur 6</div></div>
+        <div class="card acc" style="--acc:var(--feu);padding:16px 18px"><div class="row"><div class="label">Statistiques</div><div style="font-size:13px">${m.points ? `<b style="color:var(--L)">${m.points} point${m.points > 1 ? 's' : ''} à placer</b>` : '<span class="muted">1 point par niveau</span>'}</div></div>
+          ${[['force', 'Force', '+1 % de dégâts par point'], ['precision', 'Précision', '+0,2 % de critique par point'], ['fortune', 'Fortune', '+0,2 % de butin par point']].map(([k, n, d]) => `<div class="stat" style="margin-top:10px"><b>${n}</b><span class="muted" style="font-size:12px">${d}</span><span class="v" style="color:${{ force: 'var(--feu)', precision: 'var(--givre)', fortune: 'var(--L)' }[k]}">${m.stats[k]}</span>${m.points ? `<button class="btn small" data-st="${k}">+1</button>` : ''}</div>`).join('')}</div>
+        <div class="card acc" style="--acc:var(--M);padding:16px 18px"><div class="row"><div class="label">Rose des Mondes</div><div class="muted" style="font-size:12px">${m.eclats.length} Éclat${m.eclats.length > 1 ? 's' : ''} d'Infini sur 6</div></div>
           <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => { const on = m.eclats.includes(k); return `<div class="gem ${on ? '' : 'off'}" title="${on ? esc(e.effect) : ''}"><img src="${itemImg(k)}" alt=""><span style="color:${on ? e.color : 'var(--muted)'};font-weight:700">${on ? esc(e.name) : '???'}</span></div>`; }).join('')}</div></div>
-        <div class="card" style="padding:16px 18px"><div class="label">Ma collection · ${m.items.length} objet${m.items.length > 1 ? 's' : ''}</div>
+        <div class="card acc" style="--acc:var(--R);padding:16px 18px"><div class="label">Ma collection · ${m.items.length} objet${m.items.length > 1 ? 's' : ''}</div>
           <div class="inv" style="margin-top:12px">${m.items.map((k) => { const it = DATA.items[k]; return `<div class="it" style="border-top-color:var(--${it.rarity})"><img class="ico" src="${itemImg(k)}" alt=""><b>${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span></div>`; }).join('') || '<span class="muted" style="grid-column:1/-1">Bats un boss (au moins 20 attaques) pour ton premier objet.</span>'}</div></div>
-        <div class="card" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+        <div class="card acc" style="--acc:#a970ff;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
           <div class="label">Jouer sur le live Twitch</div>
           ${m.linked.twitch ? '<p class="soft" style="margin:0;font-size:14px">✓ Ton compte Twitch est relié : tes <b>!feu</b>, <b>!givre</b>, <b>!foudre</b> en live comptent pour ce héros, et tu le retrouves dans l\'extension sous le stream.</p>'
             : `<p class="soft" style="margin:0;font-size:14px">Relie ton compte Twitch pour que tes attaques en live comptent pour ce héros. Si tu as déjà joué en live, tes deux héros sont réunis (on garde le plus avancé, avec tous les objets).</p><div>${twBtn('Relier mon compte Twitch')}</div>`}
         </div>
-        <div class="card" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+        <div class="card acc" style="--acc:var(--givre);padding:16px 18px;display:flex;flex-direction:column;gap:10px">
           <div class="label">Garder mon héros</div>
           <p class="soft" style="margin:0;font-size:14px">Ton héros est enregistré sur cet appareil. Pour le retrouver ailleurs, garde ton code de récupération (ne le partage avec personne).</p>
           <div><button class="btn small" id="shc">Afficher mon code de récupération</button></div><div id="rcv"></div>
@@ -295,7 +296,7 @@
     app.innerHTML = `<h1 style="margin:0 0 4px">Le butin</h1><p class="soft" style="margin:0 0 18px">Par boss : 3 communs, 2 rares, 1 épique et son objet signature, garanti à ta 30ᵉ participation contre lui.</p>
       <div class="card" style="padding:16px 18px;margin-bottom:18px"><div class="label">Derniers butins rares</div><ul class="feed" style="padding-left:18px;margin:10px 0 0">${feed.map((f) => { const d = DATA.items[f.item_key] || DATA.eclats[f.item_key]; const r = DATA.items[f.item_key]?.rarity || 'M'; return `<li><b>${esc(f.pseudo)}</b> a obtenu <span style="color:var(--${r});font-weight:700">${esc(d?.name)}</span> <span class="muted">sur ${esc(DATA.bosses[f.boss_kind]?.name)}</span></li>`; }).join('') || '<li class="muted">Rien encore : à toi de jouer.</li>'}</ul></div>
       ${Object.entries(byBoss).map(([bk, list]) => `<div class="loot-row"><div class="lname serif" style="display:flex;align-items:center;font-size:16px">${esc(DATA.bosses[bk].name)}</div>${list.sort((a, b) => order[a[1].rarity] - order[b[1].rarity]).map(([k, it]) => `<div class="it" style="border-top-color:var(--${it.rarity})"><img class="ico" src="${itemImg(k)}" alt="" loading="lazy"><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span></div>`).join('')}</div>`).join('')}
-      <div class="card" style="padding:16px 18px;margin-top:8px"><div class="row"><span class="serif" style="font-size:20px">Le Gantelet des Mondes</span><span class="muted" style="font-size:12px">Mythiques · 0,25 % par boss battu (1 % sur Krakâlin) · un garanti toutes les 300 participations</span></div>
+      <div class="card" style="padding:16px 18px;margin-top:8px"><div class="row"><span class="serif" style="font-size:20px">La Rose des Mondes</span><span class="muted" style="font-size:12px">Mythiques · 0,25 % par boss battu (1 % sur Krakâlin) · un garanti toutes les 300 participations</span></div>
         <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => `<div class="gem"><img src="${itemImg(k)}" alt=""><b style="color:${e.color}">${esc(e.name)}</b><span class="muted" style="font-size:11px">${esc(e.effect)}</span></div>`).join('')}</div></div>`;
   }
 
