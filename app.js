@@ -31,6 +31,28 @@
   const itemImg = (key) => `img/objets/${key}.webp`;
   const GHOST = { tete: 'bol_melon', cou: 'torchon_noue', bijou: 'bague_glacon', arme: 'cuillere_bois', relique: 'pelote_laine' };
   const heroImg = (hero, tier) => `img/heros/${hero}-${tier + 1}.webp`;
+  const RORD = { L: 0, E: 1, R: 2, C: 3 };
+  const RNAME = { C: 'Commun', R: 'Rare', E: 'Épique', L: 'Légendaire', M: 'Mythique' };
+  const RPLUR = { L: 'légendaire', E: 'épique', R: 'rare', C: 'commun' };
+  const bonusTxt = (b) => Object.entries(b).filter(([, v]) => v > 0).map(([k, v]) => ({ dmg: `+${v} % dégâts`, feu: `+${v} % Feu`, givre: `+${v} % Givre`, foudre: `+${v} % Foudre`, crit: `+${v} % critique`, loot: `+${v} % butin`, weak: `+${v} % sur la faiblesse`, free: `${v} % attaque gratuite` }[k])).join(', ') || 'Aucun bonus pour l\'instant';
+  const byRarity = (keys) => [...keys].sort((a, b) => RORD[DATA.items[a].rarity] - RORD[DATA.items[b].rarity] || DATA.items[a].name.localeCompare(DATA.items[b].name, 'fr'));
+  const tipA = (html) => `data-tip="${esc(html)}"`;
+  const itemTip = (k) => { const it = DATA.items[k]; return `<b style="color:var(--${it.rarity})">${esc(it.name)}</b><div class="muted">${RNAME[it.rarity]} · ${DATA.slotNames[it.slot]}</div><div>${esc(bonusTxt(it.bonus))}</div><div class="muted">Butin de ${esc(DATA.bosses[it.boss]?.name)}</div>`; };
+  const eclatTip = (k, owned) => { const e = DATA.eclats[k]; return `<b style="color:${e.color}">${esc(e.name)}</b><div class="muted">Mythique · Éclat d'Infini</div><div>${esc(e.effect)}</div>${owned === false ? '<div class="muted">Pas encore trouvé</div>' : ''}`; };
+
+  // infobulles : au survol à la souris, au toucher sur téléphone
+  const tip = document.createElement('div'); tip.className = 'tip'; document.body.appendChild(tip);
+  const hideTip = () => { tip.style.display = 'none'; };
+  function placeTip(el) {
+    tip.innerHTML = el.dataset.tip; tip.style.display = 'block';
+    const r = el.getBoundingClientRect(); const w = tip.offsetWidth; const h = tip.offsetHeight;
+    const x = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8));
+    let y = r.top - h - 8; if (y < 8) y = r.bottom + 8;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const el = e.target.closest('[data-tip]'); if (el && !document.querySelector('.picker')) placeTip(el); else hideTip(); });
+  document.addEventListener('click', (e) => { const el = e.target.closest('[data-tip]'); if (el && !el.closest('[data-pick]')) placeTip(el); else hideTip(); }, true);
+  window.addEventListener('scroll', hideTip, { passive: true });
 
   async function loadMe() {
     if (!token) { ME = null; return null; }
@@ -58,12 +80,15 @@
   let stopTab = null;
   async function show() {
     const tab = (location.hash || '#combat').slice(1);
-    document.querySelectorAll('[data-tab]').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
+    const heroId = tab.startsWith('heros/') ? decodeURIComponent(tab.slice(6)) : null;
+    document.querySelectorAll('[data-tab]').forEach((a) => a.classList.toggle('on', a.dataset.tab === (heroId ? 'classement' : tab)));
+    hideTip(); closePicker();
     if (stopTab) { stopTab(); stopTab = null; }
     try {
       if (!DATA) DATA = await api('/api/data');
       await loadMe();
-      if (tab === 'fiche') await viewSheet();
+      if (heroId) await viewHero(heroId);
+      else if (tab === 'fiche') await viewSheet();
       else if (tab === 'carnet') await viewLog();
       else if (tab === 'butin') await viewLoot();
       else if (tab === 'classement') await viewTop();
@@ -209,55 +234,8 @@
       $('#rcb').addEventListener('click', async () => { token = $('#rc').value.trim(); store.set('guilde_token', token); if (await loadMe()) show(); else $('#err').innerHTML = '<div class="msg err">Code inconnu.</div>'; });
       return;
     }
-    const m = ME; const tierCls = 't' + m.tier;
-    const next = DATA.tiers[m.tier + 1];
-    const slot = (s) => {
-      const k = m.equip[s]; const it = k && DATA.items[k];
-      const owned = m.items.filter((x) => DATA.items[x].slot === s);
-      return `<div class="slot ${it ? 'full' : ''}" style="${it ? `border-color:var(--${it.rarity})` : ''}">
-        <div class="label" style="font-size:10px">${DATA.slotNames[s]}</div>
-        ${it ? `<img class="ico" src="${itemImg(k)}" alt="">` : `<img class="ico ghost" src="${itemImg(GHOST[s])}" alt="">`}
-        <select data-slot="${s}" style="width:100%;font-size:12px;padding:5px"><option value="">${owned.length ? '— vide —' : 'aucun objet'}</option>${owned.map((x) => `<option value="${x}" ${x === k ? 'selected' : ''}>${esc(DATA.items[x].name)}</option>`).join('')}</select>
-      </div>`;
-    };
-    const bonusTxt = (b) => Object.entries(b).filter(([, v]) => v > 0).map(([k, v]) => ({ dmg: `+${v} % dégâts`, feu: `+${v} % Feu`, givre: `+${v} % Givre`, foudre: `+${v} % Foudre`, crit: `+${v} % critique`, loot: `+${v} % butin`, weak: `+${v} % sur la faiblesse`, free: `${v} % attaque gratuite` }[k])).join(', ') || 'Aucun bonus pour l\'instant';
-    app.innerHTML = `
-    <div class="sheet">
-      <div style="display:flex;flex-direction:column;gap:12px">
-        <div class="hero-frame ${tierCls}"><img src="${heroImg(m.hero, m.tier)}" alt="${esc(m.pseudo)}, palier ${esc(m.tierName)}"></div>
-        <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div>${m.eclats.length === 6 ? `<div class="serif" style="color:var(--L);font-size:14px;margin:2px 0 4px">${m.hero === 'fille' ? 'Maîtresse des Mondes' : 'Maître des Mondes'}</div>` : ''}<div class="soft" id="tn">Niveau ${m.level} · ${esc(m.tierName)}</div></div>
-        <div><div class="bar xp"><div style="width:${m.xpNext ? (m.xp / m.xpNext) * 100 : 100}%"></div></div>
-          <div class="row" style="font-size:12px;margin-top:6px"><span class="muted">${fmt(m.xp)} / ${fmt(m.xpNext)} XP</span><span class="muted">${next ? `${next[m.hero]} au niveau ${next.min}` : 'Palier maximum'}</span></div>
-          ${m.rested ? `<div style="font-size:12px;color:#8fd0ff;margin-top:4px">XP de repos : ${fmt(m.rested)} (tes gains sont doublés)</div>` : ''}</div>
-        <div class="card acc" style="--acc:var(--foudre);padding:14px;display:flex;flex-direction:column;gap:10px">
-          <div class="label">Personnaliser</div>
-          <input id="ps" maxlength="24" value="${esc(m.pseudo)}">
-          <div style="display:flex;gap:8px"><button class="btn small" data-h="garcon" ${m.hero === 'garcon' ? 'style="border-color:#ededed"' : ''}>Garçon</button><button class="btn small" data-h="fille" ${m.hero === 'fille' ? 'style="border-color:#ededed"' : ''}>Fille</button><button class="btn small" id="sv" style="margin-left:auto">Enregistrer</button></div>
-        </div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:16px">
-        <div class="card acc" style="--acc:var(--L);padding:16px 18px"><div class="row"><div class="label">Équipement</div><div class="muted" style="font-size:12px">${esc(bonusTxt(m.bonus))}</div></div>
-          <div class="grid-slots" style="margin-top:12px">${DATA.slots.map(slot).join('')}</div></div>
-        <div class="card acc" style="--acc:var(--feu);padding:16px 18px"><div class="row"><div class="label">Statistiques</div><div style="font-size:13px">${m.points ? `<b style="color:var(--L)">${m.points} point${m.points > 1 ? 's' : ''} à placer</b>` : '<span class="muted">1 point par niveau</span>'}</div></div>
-          ${[['force', 'Force', '+1 % de dégâts par point'], ['precision', 'Précision', '+0,2 % de critique par point'], ['fortune', 'Fortune', '+0,2 % de butin par point']].map(([k, n, d]) => `<div class="stat" style="margin-top:10px"><b>${n}</b><span class="muted" style="font-size:12px">${d}</span><span class="v" style="color:${{ force: 'var(--feu)', precision: 'var(--givre)', fortune: 'var(--L)' }[k]}">${m.stats[k]}</span>${m.points ? `<button class="btn small" data-st="${k}">+1</button>` : ''}</div>`).join('')}</div>
-        <div class="card acc" style="--acc:var(--M);padding:16px 18px"><div class="row"><div class="label">Éclats d'Infini</div><div class="muted" style="font-size:12px">${m.eclats.length} / 6${m.eclats.length === 6 ? ' · Cœur des Mondes réuni' : ''}</div></div>
-          ${m.eclats.length === 6 ? `<div style="text-align:center;margin-top:10px"><img src="img/objets/coeur_des_mondes.webp" alt="Le Cœur des Mondes" style="width:170px;height:170px;object-fit:contain"><div class="serif" style="font-size:16px">Le Cœur des Mondes</div></div>` : ''}
-          <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => { const on = m.eclats.includes(k); return `<div class="gem ${on ? '' : 'off'}" title="${on ? esc(e.effect) : ''}"><img src="${itemImg(k)}" alt=""><span style="color:${on ? e.color : 'var(--muted)'};font-weight:700">${on ? esc(e.name) : '???'}</span></div>`; }).join('')}</div></div>
-        <div class="card acc" style="--acc:var(--R);padding:16px 18px"><div class="label">Ma collection · ${m.items.length} objet${m.items.length > 1 ? 's' : ''}</div>
-          <div class="inv" style="margin-top:12px">${m.items.map((k) => { const it = DATA.items[k]; return `<div class="it" style="border-top-color:var(--${it.rarity})"><img class="ico" src="${itemImg(k)}" alt=""><b>${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span></div>`; }).join('') || '<span class="muted" style="grid-column:1/-1">Bats un boss (au moins 20 attaques) pour ton premier objet.</span>'}</div></div>
-        <div class="card acc" style="--acc:#a970ff;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
-          <div class="label">Jouer sur le live Twitch</div>
-          ${m.linked.twitch ? '<p class="soft" style="margin:0;font-size:14px">✓ Ton compte Twitch est relié : tes <b>!feu</b>, <b>!givre</b>, <b>!foudre</b> en live comptent pour ce héros, et tu le retrouves dans l\'extension sous le stream.</p>'
-            : `<p class="soft" style="margin:0;font-size:14px">Relie ton compte Twitch pour que tes attaques en live comptent pour ce héros. Si tu as déjà joué en live, tes deux héros sont réunis (on garde le plus avancé, avec tous les objets).</p><div>${twBtn('Relier mon compte Twitch')}</div>`}
-        </div>
-        <div class="card acc" style="--acc:var(--givre);padding:16px 18px;display:flex;flex-direction:column;gap:10px">
-          <div class="label">Garder mon héros</div>
-          <p class="soft" style="margin:0;font-size:14px">Ton héros est enregistré sur cet appareil. Pour le retrouver ailleurs, garde ton code de récupération (ne le partage avec personne).</p>
-          <div><button class="btn small" id="shc">Afficher mon code de récupération</button></div><div id="rcv"></div>
-          <div class="muted" style="font-size:12px"><a href="vie-privee.html">Données et vie privée</a> · <a href="#" id="del">Supprimer mon héros</a></div>
-        </div>
-      </div>
-    </div>`;
+    const m = ME;
+    app.innerHTML = sheetHtml(m, true);
     let hero = m.hero;
     // Garçon / Fille : l'image change tout de suite et le choix est enregistré aussitôt.
     app.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', async () => {
@@ -269,16 +247,111 @@
       try { await api('/api/me/profile', { method: 'POST', body: { hero } }); } catch (e) { hero = prev; toast(e.message); show(); }
     }));
     $('#sv').addEventListener('click', async () => { try { await api('/api/me/profile', { method: 'POST', body: { pseudo: $('#ps').value } }); show(); } catch (e) { toast(e.message); } });
-    app.querySelectorAll('[data-slot]').forEach((s) => s.addEventListener('change', async () => { try { await api('/api/me/equip', { method: 'POST', body: { slot: s.dataset.slot, item: s.value || null } }); show(); } catch (e) { toast(e.message); } }));
-    app.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', async () => { try { await api('/api/me/stats', { method: 'POST', body: { [b.dataset.st]: 1 } }); show(); } catch (e) { toast(e.message); } }));
+    app.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openPicker(b, m); }));
+    app.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', async () => { try { await api('/api/me/stats', { method: 'POST', body: { [b.dataset.st]: Number(b.dataset.n) } }); show(); } catch (e) { toast(e.message); } }));
     $('#twl')?.addEventListener('click', twitchLogin);
     $('#shc').addEventListener('click', () => { $('#rcv').innerHTML = `<code class="k" style="font-size:12px;word-break:break-all;letter-spacing:0">${esc(token)}</code>`; });
     $('#del').addEventListener('click', async (e) => { e.preventDefault(); if (!confirm('Supprimer définitivement ton héros, son niveau et ses objets ?')) return; await api('/api/me', { method: 'DELETE' }); token = null; store.del('guilde_token'); ME = null; location.hash = '#combat'; show(); });
   }
 
+  // Une fiche, la sienne (own : modifiable) ou celle d'un autre héros (lecture seule, avec ses exploits)
+  function sheetHtml(m, own) {
+    const next = DATA.tiers[m.tier + 1];
+    const title = m.eclats.length === 6 ? `<div class="serif" style="color:var(--L);font-size:14px;margin:2px 0 4px">${m.hero === 'fille' ? 'Maîtresse des Mondes' : 'Maître des Mondes'}</div>` : '';
+    const slot = (s) => {
+      const k = m.equip[s]; const it = k && DATA.items[k];
+      const owned = own ? m.items.filter((x) => DATA.items[x].slot === s) : [];
+      const inner = `<div class="label" style="font-size:10px">${DATA.slotNames[s]}</div>
+        ${it ? `<img class="ico" src="${itemImg(k)}" alt="">` : `<img class="ico ghost" src="${itemImg(GHOST[s])}" alt="">`}
+        <span class="sn" style="color:${it ? `var(--${it.rarity})` : 'var(--muted)'}">${it ? esc(it.name) : own ? (owned.length ? `Choisir (${owned.length})` : 'Aucun objet') : 'Vide'}</span>`;
+      const style = it ? `border-color:var(--${it.rarity})` : '';
+      return own
+        ? `<button type="button" class="slot pick ${it ? 'full' : ''}" data-pick="${s}" style="${style}" ${owned.length ? '' : 'disabled'} ${it ? tipA(itemTip(k)) : ''}>${inner}${owned.length ? '<span class="chev">▾</span>' : ''}</button>`
+        : `<div class="slot ${it ? 'full' : ''}" style="${style}" ${it ? tipA(itemTip(k)) : ''}>${inner}</div>`;
+    };
+    const steps = (k) => !own || !m.points ? '' : [1, 5, 10].filter((n) => n <= m.points && m.stats[k] + n <= 100).map((n) => `<button class="btn small" data-st="${k}" data-n="${n}">+${n}</button>`).join('');
+    const counts = ['L', 'E', 'R', 'C'].map((r) => [r, m.items.filter((k) => DATA.items[k].rarity === r).length]).filter(([, n]) => n);
+    const left = `
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="hero-frame t${m.tier}"><img src="${heroImg(m.hero, m.tier)}" alt="${esc(m.pseudo)}, palier ${esc(m.tierName)}"></div>
+        <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div>${title}<div class="soft" id="tn">Niveau ${m.level} · ${esc(m.tierName)}</div>
+          <div style="margin-top:6px;font-size:13px"><span class="muted">Puissance</span> <b style="color:var(--L);font-size:16px">${fmt(m.power)}</b>${!own && m.rank ? ` <span class="muted">· ${m.rank}<sup>${m.rank === 1 ? 'er' : 'e'}</sup> du classement</span>` : ''}</div></div>
+        <div><div class="bar xp"><div style="width:${m.xpNext ? (m.xp / m.xpNext) * 100 : 100}%"></div></div>
+          <div class="row" style="font-size:12px;margin-top:6px"><span class="muted">${m.xpNext ? `${fmt(m.xp)} / ${fmt(m.xpNext)} XP` : 'Niveau maximum'}</span><span class="muted">${next ? `${next[m.hero]} au niveau ${next.min}` : 'Palier maximum'}</span></div>
+          ${own && m.rested ? `<div style="font-size:12px;color:#8fd0ff;margin-top:4px">XP de repos : ${fmt(m.rested)} (tes gains sont doublés)</div>` : ''}</div>
+        ${own ? `<div class="card acc" style="--acc:var(--foudre);padding:14px;display:flex;flex-direction:column;gap:10px">
+          <div class="label">Personnaliser</div>
+          <input id="ps" maxlength="24" value="${esc(m.pseudo)}">
+          <div style="display:flex;gap:8px"><button class="btn small" data-h="garcon" ${m.hero === 'garcon' ? 'style="border-color:#ededed"' : ''}>Garçon</button><button class="btn small" data-h="fille" ${m.hero === 'fille' ? 'style="border-color:#ededed"' : ''}>Fille</button><button class="btn small" id="sv" style="margin-left:auto">Enregistrer</button></div>
+          <a class="muted" style="font-size:12px" href="#heros/${encodeURIComponent(m.id)}">Voir ma fiche comme les autres la voient</a>
+        </div>` : '<a class="btn small" href="#classement" style="text-align:center;text-decoration:none">← Retour au classement</a>'}
+      </div>`;
+    const exploits = own ? '' : `<div class="card acc" style="--acc:var(--feu);padding:16px 18px"><div class="label">Exploits</div>
+        <div class="feats">${[['Boss vaincus', fmt(m.bossesDone)], ['Combats', fmt(m.fights)], ['Attaques', fmt(m.attacks)], ['Dégâts totaux', fmt(m.totalDamage)], ['Meilleur combat', fmt(m.bestDamage)], ['Passe-Monde depuis', new Date(m.since).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })]].map(([n, v]) => `<div><span class="muted">${n}</span><b>${v}</b></div>`).join('')}</div></div>`;
+    const right = `
+      <div style="display:flex;flex-direction:column;gap:16px">
+        ${exploits}
+        <div class="card acc" style="--acc:var(--L);padding:16px 18px"><div class="row"><div class="label">Équipement</div><div class="muted" style="font-size:12px">${esc(bonusTxt(m.bonus))}</div></div>
+          <div class="grid-slots" style="margin-top:12px">${DATA.slots.map(slot).join('')}</div></div>
+        <div class="card acc" style="--acc:var(--feu);padding:16px 18px"><div class="row"><div class="label">Statistiques</div><div style="font-size:13px">${own ? (m.points ? `<b style="color:var(--L)">${m.points} point${m.points > 1 ? 's' : ''} à placer</b>` : '<span class="muted">1 point par niveau</span>') : ''}</div></div>
+          ${[['force', 'Force', '+1 % de dégâts par point'], ['precision', 'Précision', '+0,2 % de critique par point'], ['fortune', 'Fortune', '+0,2 % de butin par point']].map(([k, n, d]) => `<div class="stat" style="margin-top:10px"><b>${n}</b><span class="muted" style="font-size:12px">${d}</span><span class="v" style="color:${{ force: 'var(--feu)', precision: 'var(--givre)', fortune: 'var(--L)' }[k]}">${m.stats[k]}</span>${steps(k)}</div>`).join('')}</div>
+        <div class="card acc" style="--acc:var(--M);padding:16px 18px"><div class="row"><div class="label">Éclats d'Infini</div><div class="muted" style="font-size:12px">${m.eclats.length} / 6${m.eclats.length === 6 ? ' · Cœur des Mondes réuni' : ''}</div></div>
+          ${m.eclats.length === 6 ? `<div style="text-align:center;margin-top:10px"><img src="img/objets/coeur_des_mondes.webp" alt="Le Cœur des Mondes" style="width:170px;height:170px;object-fit:contain"><div class="serif" style="font-size:16px">Le Cœur des Mondes</div></div>` : ''}
+          <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => { const on = m.eclats.includes(k); return `<div class="gem ${on ? '' : 'off'}" ${tipA(eclatTip(k, on))}><img src="${itemImg(k)}" alt=""><span style="color:${on ? e.color : 'var(--muted)'};font-weight:700">${on ? esc(e.name) : '???'}</span></div>`; }).join('')}</div></div>
+        <div class="card acc" style="--acc:var(--R);padding:16px 18px"><div class="row"><div class="label">${own ? 'Ma collection' : 'Collection'} · ${m.items.length} objet${m.items.length > 1 ? 's' : ''}</div><div style="font-size:12px">${counts.map(([r, n]) => `<span style="color:var(--${r})">${n} ${RPLUR[r]}${n > 1 ? 's' : ''}</span>`).join(' <span class="muted">·</span> ')}</div></div>
+          <div class="inv" style="margin-top:12px">${byRarity(m.items).map((k) => { const it = DATA.items[k]; return `<div class="it" style="border-top-color:var(--${it.rarity})" ${tipA(itemTip(k))}><img class="ico" src="${itemImg(k)}" alt=""><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span></div>`; }).join('') || `<span class="muted" style="grid-column:1/-1">${own ? 'Bats un boss (au moins 10 attaques) pour ton premier objet.' : 'Aucun objet pour l\'instant.'}</span>`}</div></div>
+        ${own ? `<div class="card acc" style="--acc:#a970ff;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+          <div class="label">Jouer sur le live Twitch</div>
+          ${m.linked.twitch ? '<p class="soft" style="margin:0;font-size:14px">✓ Ton compte Twitch est relié : tes <b>!feu</b>, <b>!givre</b>, <b>!foudre</b> en live comptent pour ce héros, et tu le retrouves dans l\'extension sous le stream.</p>'
+            : `<p class="soft" style="margin:0;font-size:14px">Relie ton compte Twitch pour que tes attaques en live comptent pour ce héros. Si tu as déjà joué en live, tes deux héros sont réunis (on garde le plus avancé, avec tous les objets).</p><div>${twBtn('Relier mon compte Twitch')}</div>`}
+        </div>
+        <div class="card acc" style="--acc:var(--givre);padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+          <div class="label">Garder mon héros</div>
+          <p class="soft" style="margin:0;font-size:14px">Ton héros est enregistré sur cet appareil. Pour le retrouver ailleurs, garde ton code de récupération (ne le partage avec personne).</p>
+          <div><button class="btn small" id="shc">Afficher mon code de récupération</button></div><div id="rcv"></div>
+          <div class="muted" style="font-size:12px"><a href="vie-privee.html">Données et vie privée</a> · <a href="#" id="del">Supprimer mon héros</a></div>
+        </div>` : ''}
+      </div>`;
+    return `<div class="sheet">${left}${right}</div>`;
+  }
+
+  // Choisir un objet : liste avec icône, nom couleur de rareté et bonus, du légendaire au commun
+  let pickerEl = null;
+  function closePicker() { pickerEl?.remove(); pickerEl = null; }
+  function openPicker(btn, m) {
+    const s = btn.dataset.pick; const cur = m.equip[s];
+    if (pickerEl && pickerEl.dataset.slot === s) { closePicker(); return; }
+    closePicker(); hideTip();
+    const list = byRarity(m.items.filter((x) => DATA.items[x].slot === s));
+    const d = document.createElement('div'); d.className = 'picker'; d.dataset.slot = s;
+    d.innerHTML = `<div class="label" style="padding:4px 6px 8px">${DATA.slotNames[s]}</div>` + list.map((k) => { const it = DATA.items[k];
+      return `<button type="button" class="pk ${k === cur ? 'on' : ''}" data-k="${k}"><img src="${itemImg(k)}" alt="" style="border-color:var(--${it.rarity})"><span><b style="color:var(--${it.rarity})">${esc(it.name)}</b><small>${RNAME[it.rarity]} · ${esc(bonusTxt(it.bonus))}</small></span>${k === cur ? '<i>✓</i>' : ''}</button>`; }).join('')
+      + (cur ? '<button type="button" class="pk off" data-k=""><span><b class="muted">Retirer l\'objet</b></span></button>' : '');
+    document.body.appendChild(d); pickerEl = d;
+    if (innerWidth > 600) {
+      const r = btn.getBoundingClientRect(); const w = d.offsetWidth; const h = d.offsetHeight;
+      d.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+      d.style.top = (r.bottom + 6 + h > innerHeight && r.top - 6 - h > 8 ? r.top - 6 - h : r.bottom + 6) + 'px';
+    }
+    d.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-k]'); if (!b) return; closePicker();
+      if ((b.dataset.k || null) === (cur || null)) return;
+      try { await api('/api/me/equip', { method: 'POST', body: { slot: s, item: b.dataset.k || null } }); show(); } catch (err) { toast(err.message); }
+    });
+  }
+  document.addEventListener('click', (e) => { if (pickerEl && !e.target.closest('.picker') && !e.target.closest('[data-pick]')) closePicker(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closePicker(); hideTip(); } });
+  window.addEventListener('resize', closePicker);
+
+  // ---------------- fiche d'un autre héros ----------------
+  async function viewHero(id) {
+    const { hero } = await api('/api/hero/' + encodeURIComponent(id));
+    app.innerHTML = sheetHtml(hero, false);
+  }
+
   // ---------------- carnet de chasse ----------------
   async function viewLog() {
-    const { log } = await api('/api/hunt-log');
+    const { log, mine = {} } = await api('/api/hunt-log');
     app.innerHTML = `<div class="label" style="color:#e05a6d">Saison 1 · Les Monstres débarquent</div><h1 style="margin:6px 0 4px;color:var(--givre)">Carnet de chasse</h1>
       <p class="soft" style="margin:0 0 18px">Les faiblesses restent cachées jusqu'à ce que quelqu'un les découvre en combat. Son nom reste dans le carnet.</p>
       <div class="cards3">${Object.entries(DATA.bosses).map(([k, b]) => {
@@ -290,8 +363,8 @@
         }).join('<br>');
         return `<div class="card bcard"><div class="pic"><img src="${bossImg(k)}" alt="${esc(b.name)}" loading="lazy"></div><div class="txt">
           <div class="row"><span class="serif" style="font-size:20px">${esc(b.name)}</span>${b.final ? '<span class="chip" style="background:#c8283f;color:#fff">Boss final</span>' : ''}</div>
-          <div class="muted">${esc(b.title)}</div><div style="font-style:italic" class="soft">« ${esc(b.tagline)} »</div>
-          <div>Faiblesse : ${weak}</div><div class="muted">${l.seen ? `Vu ${l.seen} fois · vaincu ${l.beaten} fois` : 'Jamais vu pour l\'instant'}</div></div></div>`;
+          <div class="muted">${esc(b.title)}</div><div style="font-style:italic;color:var(--L)">« ${esc(b.tagline)} »</div>${b.desc ? `<div class="soft">${esc(b.desc)}</div>` : ''}
+          <div>Faiblesse : ${weak}</div><div class="muted">${l.seen ? `Apparu ${l.seen} fois · vaincu ${l.beaten} fois` : 'Jamais vu pour l\'instant'}</div>${ME ? `<div style="color:var(--givre)">${mine[k] ? `Toi : ${mine[k].fights} combat${mine[k].fights > 1 ? 's' : ''} · ${mine[k].wins} victoire${mine[k].wins > 1 ? 's' : ''} · meilleur ${fmt(mine[k].best)} dégâts` : 'Toi : jamais affronté'}</div>` : ''}</div></div>`;
       }).join('')}</div>`;
   }
 
@@ -303,15 +376,21 @@
     const order = { C: 0, R: 1, E: 2, L: 3 };
     app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--L)">Le butin</h1><p class="soft" style="margin:0 0 18px">Par boss : 3 communs, 2 rares, 1 épique et son objet signature, garanti à ta 30ᵉ participation contre lui.</p>
       <div class="card" style="padding:16px 18px;margin-bottom:18px"><div class="label" style="color:var(--E)">Derniers butins rares</div><ul class="feed" style="padding-left:18px;margin:10px 0 0">${feed.map((f) => { const d = DATA.items[f.item_key] || DATA.eclats[f.item_key]; const r = DATA.items[f.item_key]?.rarity || 'M'; return `<li><b>${esc(f.pseudo)}</b> a obtenu <span style="color:var(--${r});font-weight:700">${esc(d?.name)}</span> <span class="muted">sur ${esc(DATA.bosses[f.boss_kind]?.name)}</span></li>`; }).join('') || '<li class="muted">Rien encore : à toi de jouer.</li>'}</ul></div>
-      ${Object.entries(byBoss).map(([bk, list]) => `<div class="loot-row"><div class="lname serif" style="display:flex;align-items:center;font-size:16px">${esc(DATA.bosses[bk].name)}</div>${list.sort((a, b) => order[a[1].rarity] - order[b[1].rarity]).map(([k, it]) => `<div class="it" style="border-top-color:var(--${it.rarity})"><img class="ico" src="${itemImg(k)}" alt="" loading="lazy"><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span></div>`).join('')}</div>`).join('')}
+      ${Object.entries(byBoss).map(([bk, list]) => `<div class="loot-row"><div class="lname serif" style="display:flex;align-items:center;font-size:16px">${esc(DATA.bosses[bk].name)}</div>${list.sort((a, b) => order[a[1].rarity] - order[b[1].rarity]).map(([k, it]) => `<div class="it" style="border-top-color:var(--${it.rarity})" ${tipA(itemTip(k))}><img class="ico" src="${itemImg(k)}" alt="" loading="lazy"><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span></div>`).join('')}</div>`).join('')}
       <div class="card" style="padding:16px 18px;margin-top:8px"><div class="row"><span class="serif" style="font-size:20px">Les Éclats d'Infini</span><span class="muted" style="font-size:12px">Mythiques · 0,25 % par boss battu (1 % sur Krakâlin) · un garanti toutes les 300 participations</span></div>
-        <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => `<div class="gem"><img src="${itemImg(k)}" alt=""><b style="color:${e.color}">${esc(e.name)}</b><span class="muted" style="font-size:11px">${esc(e.effect)}</span></div>`).join('')}</div></div>`;
+        <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => `<div class="gem" ${tipA(eclatTip(k))}><img src="${itemImg(k)}" alt=""><b style="color:${e.color}">${esc(e.name)}</b><span class="muted" style="font-size:11px">${esc(e.effect)}</span></div>`).join('')}</div></div>`;
   }
 
   // ---------------- classement ----------------
   async function viewTop() {
     const { players } = await api('/api/leaderboard');
-    app.innerHTML = `<h1 style="margin:0 0 14px;color:var(--feu)">Classement des héros</h1><div class="card" style="padding:8px 18px"><ol class="top" style="font-size:15px">${players.map((p) => `<li style="padding:6px 0;border-bottom:1px solid var(--line)">${esc(p.pseudo)} <span>Niv ${p.level} · ${p.bosses_done} boss</span></li>`).join('') || '<li class="muted">Personne encore.</li>'}</ol></div>`;
+    const meId = ME?.id;
+    app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--feu)">Classement des héros</h1><p class="soft" style="margin:0 0 14px">Clique sur un héros pour voir sa fiche : équipement, collection, Éclats et exploits.</p>
+      <div class="card lb">${players.length ? `<div class="lb-row lb-head muted"><span>#</span><span></span><span>Héros</span><span>Niveau</span><span>Puissance</span><span class="lb-b">Boss</span></div>` + players.map((p, i) => `<a class="lb-row ${p.id === meId ? 'me' : ''}" href="#heros/${encodeURIComponent(p.id)}">
+        <span class="lb-n" style="${i < 3 ? `color:${['var(--L)', '#c9ced6', '#c98a55'][i]}` : ''}">${i + 1}</span>
+        <span class="av t${p.tier}"><i style="background-image:url(${heroImg(p.hero, p.tier)})"></i></span>
+        <span class="lb-p"><span><b>${esc(p.pseudo)}</b>${p.eclats === 6 ? ` <span style="color:var(--L);font-size:12px">· ${p.hero === 'fille' ? 'Maîtresse' : 'Maître'} des Mondes</span>` : ''}</span><small class="muted">${esc(p.tierName)}${p.eclats && p.eclats < 6 ? ` · <span style="color:var(--M)">${p.eclats} Éclat${p.eclats > 1 ? 's' : ''}</span>` : ''}</small></span>
+        <span>${p.level}</span><span style="color:var(--L);font-weight:700">${fmt(p.power)}</span><span class="lb-b muted">${p.bosses_done}</span></a>`).join('') : '<div class="muted" style="padding:16px">Personne encore.</div>'}</div>`;
   }
 
   show();
