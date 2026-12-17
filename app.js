@@ -113,9 +113,9 @@
           </div>
         </section>
         <aside class="side">
-          <div class="card"><div class="label">Top des dégâts</div>
+          <div class="card"><div class="label" style="color:var(--L)">Top des dégâts</div>
             <ol class="top">${(b.top || []).map((p) => `<li>${esc(p.pseudo)} <span>${fmt(p.damage)}</span></li>`).join('') || '<li class="muted">Personne encore. Sois le premier !</li>'}</ol></div>
-          <div class="card"><div class="label">Comment ça marche</div>
+          <div class="card"><div class="label" style="color:var(--givre)">Comment ça marche</div>
             <p class="soft" style="font-size:13px;line-height:1.5;margin:8px 0 0">Choisis un élément et tape. La bonne faiblesse fait <b>×3</b>. Maintiens le bouton pour enchaîner (une attaque par seconde), ${DATA.rules.attackCap} attaques par boss. Le boss grossit à chaque nouveau joueur : c'est un combat de toute la communauté. Quand il tombe, chacun gagne de l'XP et un tirage de butin (dès ${DATA.rules.minAttacksForLoot} attaques).</p>
             <p class="soft" style="font-size:13px;line-height:1.5;margin:8px 0 0">Sur le live Twitch, des boss surgissent aussi : tape <b>!feu</b>, <b>!givre</b> ou <b>!foudre</b> dans le chat.</p></div>
         </aside>
@@ -198,7 +198,7 @@
         <div style="display:flex;gap:10px"><button class="btn" data-h="garcon">Garçon</button><button class="btn" data-h="fille">Fille</button></div>
         ${CFG.TWITCH_CLIENT_ID ? `<div class="muted" style="font-size:13px">Tu joues déjà sur le live Twitch ? Retrouve ton héros :</div>${twBtn('Se connecter avec Twitch')}` : ''}
         <hr style="border:0;border-top:1px solid var(--line);width:100%">
-        <div class="label">Tu as déjà un héros sur un autre appareil ?</div>
+        <div class="label" style="color:var(--givre)">Tu as déjà un héros sur un autre appareil ?</div>
         <div style="display:flex;gap:10px"><input id="rc" placeholder="Code de récupération" style="flex:1"><button class="btn" id="rcb">Récupérer</button></div>
         <div id="err"></div></div>`;
       app.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', async () => {
@@ -279,7 +279,7 @@
   // ---------------- carnet de chasse ----------------
   async function viewLog() {
     const { log } = await api('/api/hunt-log');
-    app.innerHTML = `<div class="label" style="color:#e05a6d">Saison 1 · Les Monstres débarquent</div><h1 style="margin:6px 0 4px">Carnet de chasse</h1>
+    app.innerHTML = `<div class="label" style="color:#e05a6d">Saison 1 · Les Monstres débarquent</div><h1 style="margin:6px 0 4px;color:var(--givre)">Carnet de chasse</h1>
       <p class="soft" style="margin:0 0 18px">Les faiblesses restent cachées jusqu'à ce que quelqu'un les découvre en combat. Son nom reste dans le carnet.</p>
       <div class="cards3">${Object.entries(DATA.bosses).map(([k, b]) => {
         const l = log[k] || { seen: 0, beaten: 0, found: {} };
@@ -301,8 +301,8 @@
     const byBoss = {};
     for (const [k, it] of Object.entries(DATA.items)) (byBoss[it.boss] = byBoss[it.boss] || []).push([k, it]);
     const order = { C: 0, R: 1, E: 2, L: 3 };
-    app.innerHTML = `<h1 style="margin:0 0 4px">Le butin</h1><p class="soft" style="margin:0 0 18px">Par boss : 3 communs, 2 rares, 1 épique et son objet signature, garanti à ta 30ᵉ participation contre lui.</p>
-      <div class="card" style="padding:16px 18px;margin-bottom:18px"><div class="label">Derniers butins rares</div><ul class="feed" style="padding-left:18px;margin:10px 0 0">${feed.map((f) => { const d = DATA.items[f.item_key] || DATA.eclats[f.item_key]; const r = DATA.items[f.item_key]?.rarity || 'M'; return `<li><b>${esc(f.pseudo)}</b> a obtenu <span style="color:var(--${r});font-weight:700">${esc(d?.name)}</span> <span class="muted">sur ${esc(DATA.bosses[f.boss_kind]?.name)}</span></li>`; }).join('') || '<li class="muted">Rien encore : à toi de jouer.</li>'}</ul></div>
+    app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--L)">Le butin</h1><p class="soft" style="margin:0 0 18px">Par boss : 3 communs, 2 rares, 1 épique et son objet signature, garanti à ta 30ᵉ participation contre lui.</p>
+      <div class="card" style="padding:16px 18px;margin-bottom:18px"><div class="label" style="color:var(--E)">Derniers butins rares</div><ul class="feed" style="padding-left:18px;margin:10px 0 0">${feed.map((f) => { const d = DATA.items[f.item_key] || DATA.eclats[f.item_key]; const r = DATA.items[f.item_key]?.rarity || 'M'; return `<li><b>${esc(f.pseudo)}</b> a obtenu <span style="color:var(--${r});font-weight:700">${esc(d?.name)}</span> <span class="muted">sur ${esc(DATA.bosses[f.boss_kind]?.name)}</span></li>`; }).join('') || '<li class="muted">Rien encore : à toi de jouer.</li>'}</ul></div>
       ${Object.entries(byBoss).map(([bk, list]) => `<div class="loot-row"><div class="lname serif" style="display:flex;align-items:center;font-size:16px">${esc(DATA.bosses[bk].name)}</div>${list.sort((a, b) => order[a[1].rarity] - order[b[1].rarity]).map(([k, it]) => `<div class="it" style="border-top-color:var(--${it.rarity})"><img class="ico" src="${itemImg(k)}" alt="" loading="lazy"><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span></div>`).join('')}</div>`).join('')}
       <div class="card" style="padding:16px 18px;margin-top:8px"><div class="row"><span class="serif" style="font-size:20px">Les Éclats d'Infini</span><span class="muted" style="font-size:12px">Mythiques · 0,25 % par boss battu (1 % sur Krakâlin) · un garanti toutes les 300 participations</span></div>
         <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => `<div class="gem"><img src="${itemImg(k)}" alt=""><b style="color:${e.color}">${esc(e.name)}</b><span class="muted" style="font-size:11px">${esc(e.effect)}</span></div>`).join('')}</div></div>`;
@@ -311,7 +311,7 @@
   // ---------------- classement ----------------
   async function viewTop() {
     const { players } = await api('/api/leaderboard');
-    app.innerHTML = `<h1 style="margin:0 0 14px">Classement des héros</h1><div class="card" style="padding:8px 18px"><ol class="top" style="font-size:15px">${players.map((p) => `<li style="padding:6px 0;border-bottom:1px solid var(--line)">${esc(p.pseudo)} <span>Niv ${p.level} · ${p.bosses_done} boss</span></li>`).join('') || '<li class="muted">Personne encore.</li>'}</ol></div>`;
+    app.innerHTML = `<h1 style="margin:0 0 14px;color:var(--feu)">Classement des héros</h1><div class="card" style="padding:8px 18px"><ol class="top" style="font-size:15px">${players.map((p) => `<li style="padding:6px 0;border-bottom:1px solid var(--line)">${esc(p.pseudo)} <span>Niv ${p.level} · ${p.bosses_done} boss</span></li>`).join('') || '<li class="muted">Personne encore.</li>'}</ol></div>`;
   }
 
   show();
