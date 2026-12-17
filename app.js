@@ -116,11 +116,18 @@
           <div class="card"><div class="label">Top des dégâts</div>
             <ol class="top">${(b.top || []).map((p) => `<li>${esc(p.pseudo)} <span>${fmt(p.damage)}</span></li>`).join('') || '<li class="muted">Personne encore. Sois le premier !</li>'}</ol></div>
           <div class="card"><div class="label">Comment ça marche</div>
-            <p class="soft" style="font-size:13px;line-height:1.5;margin:8px 0 0">Choisis un élément et tape. La bonne faiblesse fait <b>×3</b>. Une attaque par seconde, ${DATA.rules.attackCap} comptées par boss. Quand il tombe, chacun gagne de l'XP et un tirage de butin (dès ${DATA.rules.minAttacksForLoot} attaques).</p>
+            <p class="soft" style="font-size:13px;line-height:1.5;margin:8px 0 0">Choisis un élément et tape. La bonne faiblesse fait <b>×3</b>. Maintiens le bouton pour enchaîner (une attaque par seconde), ${DATA.rules.attackCap} attaques par boss. Le boss grossit à chaque nouveau joueur : c'est un combat de toute la communauté. Quand il tombe, chacun gagne de l'XP et un tirage de butin (dès ${DATA.rules.minAttacksForLoot} attaques).</p>
             <p class="soft" style="font-size:13px;line-height:1.5;margin:8px 0 0">Sur le live Twitch, des boss surgissent aussi : tape <b>!feu</b>, <b>!givre</b> ou <b>!foudre</b> dans le chat.</p></div>
         </aside>
       </div>`;
-      app.querySelectorAll('.atk').forEach((btn) => btn.addEventListener('click', () => attack(btn.dataset.el)));
+      // clic = une attaque ; bouton maintenu = une attaque par seconde
+      app.querySelectorAll('.atk').forEach((btn) => {
+        let hold = null;
+        const stop = () => { clearInterval(hold); hold = null; };
+        btn.addEventListener('pointerdown', (e) => { e.preventDefault(); attack(btn.dataset.el); stop(); hold = setInterval(() => attack(btn.dataset.el), 1000); });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+        btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); attack(btn.dataset.el); } });
+      });
       if (justCreated) { justCreated = false; $('#rew').innerHTML = `<div class="msg">Ton héros <b>${esc(ME.pseudo)}</b> est né ! Personnalise-le (pseudo, garçon ou fille) dans <a href="#fiche">Ma fiche</a>.</div>`; }
     };
     const timeLeft = (t) => { const ms = t - Date.now(); if (ms <= 0) return 'Se termine…'; const h = Math.floor(ms / 3600000); const m = Math.floor((ms % 3600000) / 60000); return `Disparaît dans <b style="color:var(--text)">${h} h ${m} min</b>`; };
