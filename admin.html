@@ -5,51 +5,123 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Passe-Mondes · Admin</title>
+<link rel="icon" type="image/png" href="favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Cinzel:wght@800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<style>
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+  .row-btn { display: flex; gap: 8px; flex-wrap: wrap; }
+  #status { position: sticky; top: 10px; z-index: 5; }
+  #status:empty { display: none; }
+  .ok { border-color: #1f5a3c; background: #12261b; color: #9be5bd; }
+</style>
 </head>
 <body>
-<main style="max-width:640px;display:flex;flex-direction:column;gap:16px">
+<main style="max-width:680px;display:flex;flex-direction:column;gap:14px">
   <h1 style="margin:0">Admin des Passe-Mondes</h1>
+  <div id="status" class="msg"></div>
+
   <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-    <div class="label">Clé admin</div>
+    <div class="label" style="color:var(--L)">Clé admin</div>
     <input id="key" type="password" placeholder="La clé ADMIN_KEY que tu as choisie">
     <span class="muted" style="font-size:12px">Elle reste sur cet appareil uniquement.</span>
   </div>
+
   <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-    <div class="label">Faire apparaître un boss</div>
+    <div class="label" style="color:var(--feu)">Boss</div>
     <select id="kind"><option value="">Le suivant dans la rotation</option></select>
-    <input id="vt" placeholder="Titre de la vidéo qui a passé le palier">
-    <input id="vu" placeholder="Lien de la vidéo (https://youtu.be/…)">
-    <div style="display:flex;gap:10px"><input id="hours" type="number" min="1" max="168" placeholder="Durée en heures (48)" style="flex:1"><input id="hp" type="number" min="1" placeholder="PV imposés (test)" style="flex:1"></div>
-    <label class="soft" style="font-size:13px"><input id="force" type="checkbox"> Remplacer le boss en cours (il s'enfuit)</label>
+    <input id="vt" placeholder="Titre de la vidéo qui a passé le palier (facultatif)">
+    <input id="vu" placeholder="Lien de la vidéo (facultatif)">
+    <div class="grid2"><input id="hours" type="number" min="1" max="168" placeholder="Durée en heures (48)"><input id="hp" type="number" min="1" placeholder="PV imposés (test)"></div>
+    <label class="soft" style="font-size:13px"><input id="force" type="checkbox" checked> Remplacer le boss en cours (il s'enfuit)</label>
     <button class="btn primary" id="spawn">Faire apparaître</button>
+    <div class="row-btn"><button class="btn small" id="endDead">Le déclarer vaincu (butin pour tous)</button><button class="btn small" id="endFled">Le faire fuir</button><button class="btn small" id="stats">Voir les stats</button></div>
   </div>
-  <div class="card" style="padding:16px;display:flex;gap:10px;flex-wrap:wrap">
-    <button class="btn" id="endDead">Terminer le boss : vaincu</button>
-    <button class="btn" id="endFled">Terminer le boss : enfui</button>
-    <button class="btn" id="stats">Voir les stats</button>
+
+  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+    <div class="row"><div class="label" style="color:var(--givre)">Mon héros de test</div><a class="muted" style="font-size:12px" href="index.html#fiche">Voir ma fiche</a></div>
+    <div id="hero" class="soft" style="font-size:14px">Chargement…</div>
+    <div class="grid2">
+      <label class="field">Niveau (1 à 200)<input id="lv" type="number" min="1" max="200"></label>
+      <label class="field">Points à placer<input id="pts" type="number" min="0" max="300"></label>
+      <label class="field">Force<input id="sf" type="number" min="0" max="100"></label>
+      <label class="field">Précision<input id="sp" type="number" min="0" max="100"></label>
+      <label class="field">Fortune<input id="so" type="number" min="0" max="100"></label>
+      <label class="field">XP de repos (0 à 1500)<input id="rs" type="number" min="0" max="1500"></label>
+    </div>
+    <label class="soft" style="font-size:13px"><input id="test" type="checkbox" checked> Héros de test : caché du classement public</label>
+    <button class="btn primary" id="save">Appliquer</button>
+    <div class="label" style="color:var(--M);margin-top:4px">Inventaire</div>
+    <div class="row-btn">
+      <button class="btn small" data-items="all">Tout débloquer (objets + 6 Éclats)</button>
+      <button class="btn small" data-items="objets">Tous les objets</button>
+      <button class="btn small" data-items="eclats">Les 6 Éclats (titre Maître des Mondes)</button>
+      <button class="btn small" data-items="no-eclats">Retirer les Éclats</button>
+      <button class="btn small" data-items="none">Tout retirer</button>
+    </div>
+    <div class="label" style="color:var(--foudre);margin-top:4px">Combat</div>
+    <div class="row-btn"><button class="btn small" id="reset">Recharger mes 30 attaques sur le boss en cours</button></div>
+    <span class="muted" style="font-size:12px">Ces réglages s'appliquent au héros enregistré sur cet appareil (celui de ta fiche).</span>
   </div>
-  <pre id="out" class="msg" style="white-space:pre-wrap;min-height:60px"></pre>
+
+  <details class="card" style="padding:12px 16px"><summary class="muted" style="cursor:pointer">Réponse détaillée du serveur</summary><pre id="out" style="white-space:pre-wrap;font-size:12px;margin:10px 0 0"></pre></details>
 </main>
 <script src="config.js"></script>
 <script>
 const API = (window.GUILDE_CONFIG.API_URL || '').replace(/\/+$/, '');
 const $ = (s) => document.querySelector(s);
+const fmt = (n) => Number(n || 0).toLocaleString('fr-FR');
+const heroToken = (() => { try { return localStorage.getItem('guilde_token') || ''; } catch { return ''; } })();
 try { $('#key').value = localStorage.getItem('guilde_admin') || ''; } catch {}
 $('#key').addEventListener('change', () => { try { localStorage.setItem('guilde_admin', $('#key').value); } catch {} });
-async function call(path, method, body) {
-  const r = await fetch(API + path, { method, headers: { 'Content-Type': 'application/json', 'X-Admin-Key': $('#key').value }, body: body ? JSON.stringify(body) : undefined });
+let DATA = null; let INIT = {};
+
+function status(text, ok) { const s = $('#status'); s.textContent = text; s.className = 'msg ' + (ok ? 'ok' : 'err'); }
+async function call(path, method, body, withHero) {
+  const headers = { 'Content-Type': 'application/json', 'X-Admin-Key': $('#key').value };
+  if (withHero && heroToken) headers.Authorization = 'Bearer ' + heroToken;
+  const r = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
   $('#out').textContent = JSON.stringify(j, null, 2);
+  if (!r.ok) { status(j.error || 'Erreur.', false); return null; }
+  return j;
 }
+
+async function loadHero() {
+  if (!heroToken) { $('#hero').textContent = 'Aucun héros sur cet appareil : crée-le sur le site (onglet Ma fiche), puis reviens ici.'; return; }
+  const r = await fetch(API + '/api/me', { headers: { Authorization: 'Bearer ' + heroToken } });
+  if (!r.ok) { $('#hero').textContent = 'Héros introuvable : ouvre le site pour le recréer.'; return; }
+  const m = (await r.json()).me;
+  $('#hero').innerHTML = `<b>${m.pseudo}</b> · niveau ${m.level} · ${m.tierName} · ${m.items.length} objets · ${m.eclats.length}/6 Éclats`;
+  INIT = { '#lv': m.level, '#pts': m.points, '#sf': m.stats.force, '#sp': m.stats.precision, '#so': m.stats.fortune, '#rs': m.rested };
+  for (const [id, v] of Object.entries(INIT)) $(id).value = v;
+}
+
 fetch(API + '/api/data').then((r) => r.json()).then((d) => {
+  DATA = d;
   for (const [k, b] of Object.entries(d.bosses)) $('#kind').insertAdjacentHTML('beforeend', `<option value="${k}">${b.name}${b.final ? ' (boss final)' : ''}</option>`);
 });
-$('#spawn').onclick = () => call('/api/admin/spawn', 'POST', { kind: $('#kind').value || undefined, videoTitle: $('#vt').value, videoUrl: $('#vu').value, hours: $('#hours').value || undefined, hp: $('#hp').value || undefined, force: $('#force').checked });
-$('#endDead').onclick = () => confirm('Déclarer le boss vaincu et distribuer le butin ?') && call('/api/admin/end', 'POST', { outcome: 'dead' });
-$('#endFled').onclick = () => confirm('Faire fuir le boss ?') && call('/api/admin/end', 'POST', { outcome: 'fled' });
-$('#stats').onclick = () => call('/api/admin/stats', 'GET');
+loadHero();
+
+$('#spawn').onclick = async () => {
+  const j = await call('/api/admin/spawn', 'POST', { kind: $('#kind').value || undefined, videoTitle: $('#vt').value, videoUrl: $('#vu').value, hours: $('#hours').value || undefined, hp: $('#hp').value || undefined, force: $('#force').checked });
+  if (j) status(`${j.boss.name} est apparu avec ${fmt(j.boss.hpMax)} PV. Il grossit à chaque nouveau joueur.`, true);
+};
+$('#endDead').onclick = async () => { if (!confirm('Déclarer le boss vaincu et distribuer le butin ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'dead' }); if (j) status(`Boss vaincu : ${j.rewarded} joueur(s) récompensé(s).`, true); };
+$('#endFled').onclick = async () => { if (!confirm('Faire fuir le boss ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'fled' }); if (j) status('Le boss a fui.', true); };
+$('#stats').onclick = async () => { const j = await call('/api/admin/stats', 'GET'); if (j) status(`${j.players} joueurs au total, ${j.activeThisWeek} actifs cette semaine.`, true); };
+
+$('#save').onclick = async () => {
+  const n = (id) => ($(id).value === '' || Number($(id).value) === INIT[id] ? undefined : Number($(id).value)); // seulement ce qui a changé
+  const j = await call('/api/admin/hero', 'POST', { level: n('#lv'), points: n('#pts'), force: n('#sf'), precision: n('#sp'), fortune: n('#so'), rested: n('#rs'), test: $('#test').checked }, true);
+  if (j) { status(j.message, true); loadHero(); }
+};
+document.querySelectorAll('[data-items]').forEach((b) => b.addEventListener('click', async () => {
+  const j = await call('/api/admin/hero/items', 'POST', { mode: b.dataset.items }, true);
+  if (j) { status(j.message, true); loadHero(); }
+}));
+$('#reset').onclick = async () => { const j = await call('/api/admin/hero/reset-boss', 'POST', {}, true); if (j) status(j.message, true); };
 </script>
 </body>
 </html>
