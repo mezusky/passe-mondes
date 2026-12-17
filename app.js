@@ -250,6 +250,7 @@
     app.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openPicker(b, m); }));
     app.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', async () => { try { await api('/api/me/stats', { method: 'POST', body: { [b.dataset.st]: Number(b.dataset.n) } }); show(); } catch (e) { toast(e.message); } }));
     $('#twl')?.addEventListener('click', twitchLogin);
+    $('#mcb').addEventListener('click', async () => { try { const r = await api('/api/me/member-code', { method: 'POST', body: { code: $('#mcode').value } }); toast(r.message); show(); } catch (e) { toast(e.message); } });
     $('#shc').addEventListener('click', () => { $('#rcv').innerHTML = `<code class="k" style="font-size:12px;word-break:break-all;letter-spacing:0">${esc(token)}</code>`; });
     $('#del').addEventListener('click', async (e) => { e.preventDefault(); if (!confirm('Supprimer définitivement ton héros, son niveau et ses objets ?')) return; await api('/api/me', { method: 'DELETE' }); token = null; store.del('guilde_token'); ME = null; location.hash = '#combat'; show(); });
   }
@@ -274,7 +275,7 @@
     const left = `
       <div style="display:flex;flex-direction:column;gap:12px">
         <div class="hero-frame t${m.tier}"><img src="${heroImg(m.hero, m.tier)}" alt="${esc(m.pseudo)}, palier ${esc(m.tierName)}"></div>
-        <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div>${title}<div class="soft" id="tn">Niveau ${m.level} · ${esc(m.tierName)}</div>
+        <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div>${title}${m.supporterUntil ? '<div style="color:#b58cff;font-size:13px;font-weight:700;margin:2px 0 4px">♥ Soutien</div>' : ''}<div class="soft" id="tn">Niveau ${m.level} · ${esc(m.tierName)}</div>
           <div style="margin-top:6px;font-size:13px"><span class="muted">Puissance</span> <b style="color:var(--L);font-size:16px">${fmt(m.power)}</b>${!own && m.rank ? ` <span class="muted">· ${m.rank}<sup>${m.rank === 1 ? 'er' : 'e'}</sup> du classement</span>` : ''}</div></div>
         <div><div class="bar xp"><div style="width:${m.xpNext ? (m.xp / m.xpNext) * 100 : 100}%"></div></div>
           <div class="row" style="font-size:12px;margin-top:6px"><span class="muted">${m.xpNext ? `${fmt(m.xp)} / ${fmt(m.xpNext)} XP` : 'Niveau maximum'}</span><span class="muted">${next ? `${next[m.hero]} au niveau ${next.min}` : 'Palier maximum'}</span></div>
@@ -300,7 +301,12 @@
           <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => { const on = m.eclats.includes(k); return `<div class="gem ${on ? '' : 'off'}" ${tipA(eclatTip(k, on))}><img src="${itemImg(k)}" alt=""><span style="color:${on ? e.color : 'var(--muted)'};font-weight:700">${on ? esc(e.name) : '???'}</span></div>`; }).join('')}</div></div>
         <div class="card acc" style="--acc:var(--R);padding:16px 18px"><div class="row"><div class="label">${own ? 'Ma collection' : 'Collection'} · ${m.items.length} objet${m.items.length > 1 ? 's' : ''}</div><div style="font-size:12px">${counts.map(([r, n]) => `<span style="color:var(--${r})">${n} ${RPLUR[r]}${n > 1 ? 's' : ''}</span>`).join(' <span class="muted">·</span> ')}</div></div>
           <div class="inv" style="margin-top:12px">${byRarity(m.items).map((k) => { const it = DATA.items[k]; return `<div class="it" style="border-top-color:var(--${it.rarity})" ${tipA(itemTip(k))}><img class="ico" src="${itemImg(k)}" alt=""><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span></div>`; }).join('') || `<span class="muted" style="grid-column:1/-1">${own ? 'Bats un boss (au moins 10 attaques) pour ton premier objet.' : 'Aucun objet pour l\'instant.'}</span>`}</div></div>
-        ${own ? `<div class="card acc" style="--acc:#a970ff;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+        ${own ? `<div class="card acc" style="--acc:#b58cff;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+          <div class="label">Soutien</div>
+          ${m.supporterUntil ? `<p class="soft" style="margin:0;font-size:14px">♥ Merci ! Tu as <b>+25 % d'XP</b> et le badge Soutien jusqu'au ${new Date(m.supporterUntil).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.</p>` : '<p class="soft" style="margin:0;font-size:14px">Membre de la chaîne YouTube ? Entre le code du mois (dans le post réservé aux membres) : +25 % d\'XP et badge Soutien pendant 30 jours.</p>'}
+          <div style="display:flex;gap:8px"><input id="mcode" placeholder="Code du mois" style="flex:1;text-transform:uppercase"><button class="btn small" id="mcb">Valider</button></div>
+        </div>
+        <div class="card acc" style="--acc:#a970ff;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
           <div class="label">Jouer sur le live Twitch</div>
           ${m.linked.twitch ? '<p class="soft" style="margin:0;font-size:14px">✓ Ton compte Twitch est relié : tes <b>!feu</b>, <b>!givre</b>, <b>!foudre</b> en live comptent pour ce héros, et tu le retrouves dans l\'extension sous le stream.</p>'
             : `<p class="soft" style="margin:0;font-size:14px">Relie ton compte Twitch pour que tes attaques en live comptent pour ce héros. Si tu as déjà joué en live, tes deux héros sont réunis (on garde le plus avancé, avec tous les objets).</p><div>${twBtn('Relier mon compte Twitch')}</div>`}
@@ -390,7 +396,7 @@
       <div class="card lb">${players.length ? `<div class="lb-row lb-head muted"><span>#</span><span></span><span>Héros</span><span>Niveau</span><span>Puissance</span><span class="lb-b">Boss</span></div>` + players.map((p, i) => `<a class="lb-row ${p.id === meId ? 'me' : ''}" href="#heros/${encodeURIComponent(p.id)}">
         <span class="lb-n" style="${i < 3 ? `color:${['var(--L)', '#c9ced6', '#c98a55'][i]}` : ''}">${i + 1}</span>
         <span class="av t${p.tier}"><i style="background-image:url(${heroImg(p.hero, p.tier)})"></i></span>
-        <span class="lb-p"><span><b>${esc(p.pseudo)}</b>${p.eclats === 6 ? ` <span style="color:var(--L);font-size:12px">· ${p.hero === 'fille' ? 'Maîtresse' : 'Maître'} des Mondes</span>` : ''}</span><small class="muted">${esc(p.tierName)}${p.eclats && p.eclats < 6 ? ` · <span style="color:var(--M)">${p.eclats} Éclat${p.eclats > 1 ? 's' : ''}</span>` : ''}</small></span>
+        <span class="lb-p"><span><b>${esc(p.pseudo)}</b>${p.supporter ? ' <span style="color:#b58cff" title="Soutien">♥</span>' : ''}${p.eclats === 6 ? ` <span style="color:var(--L);font-size:12px">· ${p.hero === 'fille' ? 'Maîtresse' : 'Maître'} des Mondes</span>` : ''}</span><small class="muted">${esc(p.tierName)}${p.eclats && p.eclats < 6 ? ` · <span style="color:var(--M)">${p.eclats} Éclat${p.eclats > 1 ? 's' : ''}</span>` : ''}</small></span>
         <span>${p.level}</span><span style="color:var(--L);font-weight:700">${fmt(p.power)}</span><span class="lb-b muted">${p.bosses_done}</span></a>`).join('') : '<div class="muted" style="padding:16px">Personne encore.</div>'}</div>`;
   }
 
