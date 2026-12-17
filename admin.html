@@ -45,6 +45,8 @@
     <label class="soft" style="font-size:13px"><input id="auto" type="checkbox"> Un boss à chaque nouvelle vidéo (les Shorts ne comptent pas)</label>
     <div id="vstats" class="soft" style="font-size:14px">Entre ta clé admin pour voir tes chiffres.</div>
     <button class="btn" id="spec" style="border-color:var(--L);color:var(--L)">✦ Boss spécial</button>
+    <div class="row-btn" style="align-items:center"><select id="evm" style="width:auto"><option value="2">XP ×2</option><option value="3">XP ×3</option></select><input id="evd" type="number" min="1" max="14" value="3" style="width:80px"> <span class="soft" style="font-size:13px">jours</span><input id="evl" placeholder="Nom (ex. Les Fêtes des Mondes)" style="flex:1;min-width:160px"></div>
+    <div class="row-btn"><button class="btn small" id="evgo">Lancer l'événement XP</button><button class="btn small" id="evstop">Arrêter l'événement</button></div>
     <span class="muted" style="font-size:12px">C'est toi qui décides, quand tu veux fêter quelque chose. Le boss en cours devient spécial (ou un boss spécial apparaît s'il n'y en a pas). Rien n'est annoncé ni promis aux joueurs.</span>
   </div>
 
@@ -139,6 +141,8 @@ $('#vref').onclick = () => loadVideos(true);
 $('#key').addEventListener('change', () => loadVideos(false));
 loadVideos(false);
 $('#auto').onchange = async () => { const j = await call('/api/admin/auto', 'POST', { on: $('#auto').checked }); if (j) { status(j.message, true); loadVideos(false); } };
+$('#evgo').onclick = async () => { const j = await call('/api/admin/event', 'POST', { mult: $('#evm').value, days: $('#evd').value, label: $('#evl').value || undefined }); if (j) status(j.message, true); };
+$('#evstop').onclick = async () => { const j = await call('/api/admin/event', 'POST', { days: 0 }); if (j) status(j.message, true); };
 $('#spec').onclick = async () => { if (!confirm('Lancer un boss spécial ?')) return; const j = await call('/api/admin/special', 'POST', {}); if (j) status(j.message, true); };
 $('#endDead').onclick = async () => { if (!confirm('Déclarer le boss vaincu et distribuer le butin ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'dead' }); if (j) status(`Boss vaincu : ${j.rewarded} joueur(s) récompensé(s).`, true); };
 $('#endFled').onclick = async () => { if (!confirm('Faire fuir le boss ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'fled' }); if (j) status('Le boss a fui.', true); };
