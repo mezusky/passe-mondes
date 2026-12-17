@@ -217,14 +217,14 @@
     <div class="sheet">
       <div style="display:flex;flex-direction:column;gap:12px">
         <div class="hero-frame ${tierCls}"><img src="${heroImg(m.hero, m.tier)}" alt="${esc(m.pseudo)}, palier ${esc(m.tierName)}"></div>
-        <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div><div class="soft">Niveau ${m.level} · ${esc(m.tierName)}</div></div>
+        <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div><div class="soft" id="tn">Niveau ${m.level} · ${esc(m.tierName)}</div></div>
         <div><div class="bar xp"><div style="width:${m.xpNext ? (m.xp / m.xpNext) * 100 : 100}%"></div></div>
           <div class="row" style="font-size:12px;margin-top:6px"><span class="muted">${fmt(m.xp)} / ${fmt(m.xpNext)} XP</span><span class="muted">${next ? `${next[m.hero]} au niveau ${next.min}` : 'Palier maximum'}</span></div>
           ${m.rested ? `<div style="font-size:12px;color:#8fd0ff;margin-top:4px">XP de repos : ${fmt(m.rested)} (tes gains sont doublés)</div>` : ''}</div>
         <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px">
           <div class="label">Personnaliser</div>
           <input id="ps" maxlength="24" value="${esc(m.pseudo)}">
-          <div style="display:flex;gap:8px"><button class="btn small" data-h="garcon" ${m.hero === 'garcon' ? 'style="border-color:#ededed"' : ''}>Garçon</button><button class="btn small" data-h="fille" ${m.hero === 'fille' ? 'style="border-color:#ededed"' : ''}>Fille</button><button class="btn small" id="sv" style="margin-left:auto">Enregistrer</button></div>
+          <div style="display:flex;gap:8px"><button class="btn small" data-h="garcon" ${m.hero === 'garcon' ? 'style="border-color:#ededed"' : ''}>Garçon</button><button class="btn small" data-h="fille" ${m.hero === 'fille' ? 'style="border-color:#ededed"' : ''}>Fille</button><button class="btn small" id="sv" style="margin-left:auto">Enregistrer le pseudo</button></div>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:16px">
@@ -250,8 +250,16 @@
       </div>
     </div>`;
     let hero = m.hero;
-    app.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', () => { hero = b.dataset.h; app.querySelectorAll('[data-h]').forEach((x) => x.style.borderColor = x === b ? '#ededed' : ''); }));
-    $('#sv').addEventListener('click', async () => { try { await api('/api/me/profile', { method: 'POST', body: { pseudo: $('#ps').value, hero } }); show(); } catch (e) { toast(e.message); } });
+    // Garçon / Fille : l'image change tout de suite et le choix est enregistré aussitôt.
+    app.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', async () => {
+      if (b.dataset.h === hero) return;
+      const prev = hero; hero = b.dataset.h;
+      app.querySelectorAll('[data-h]').forEach((x) => x.style.borderColor = x === b ? '#ededed' : '');
+      $('.hero-frame img').src = heroImg(hero, m.tier);
+      const tn = DATA.tiers[m.tier][hero]; $('#tn').textContent = `Niveau ${m.level} · ${tn}`;
+      try { await api('/api/me/profile', { method: 'POST', body: { hero } }); } catch (e) { hero = prev; toast(e.message); show(); }
+    }));
+    $('#sv').addEventListener('click', async () => { try { await api('/api/me/profile', { method: 'POST', body: { pseudo: $('#ps').value } }); show(); } catch (e) { toast(e.message); } });
     app.querySelectorAll('[data-slot]').forEach((s) => s.addEventListener('change', async () => { try { await api('/api/me/equip', { method: 'POST', body: { slot: s.dataset.slot, item: s.value || null } }); show(); } catch (e) { toast(e.message); } }));
     app.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', async () => { try { await api('/api/me/stats', { method: 'POST', body: { [b.dataset.st]: 1 } }); show(); } catch (e) { toast(e.message); } }));
     $('#twl')?.addEventListener('click', twitchLogin);
