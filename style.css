@@ -1,5 +1,5 @@
 :root {
-  --bg: #111113; --card: #18181b; --card2: #1f1f23; --line: #27272a; --text: #ededed; --muted: #8e8e93; --soft: #b4b4b8;
+  --bg: #111113; --card: #18181b; --card2: #1f1f23; --line: #27272a; --text: #ededed; --muted: #a3a3aa; --soft: #d2d2d7;
   --crimson: #c8283f; --navy: #1f2a44;
   --feu: #ff8a5c; --givre: #6cb8ff; --foudre: #f5c542;
   --C: #9a9aa0; --R: #4d9fff; --E: #a970ff; --L: #e0a83a; --M: #ff5c8a;
@@ -126,3 +126,8 @@ nav.bottom { display: none; }
 }
 
 input { min-width: 0; }
+
+/* fiche : touches de couleur discrètes */
+.card.acc > .label, .card.acc > .row > .label { color: var(--acc); }
+.ico.ghost { background: transparent; filter: grayscale(1) brightness(1.6); opacity: .13; padding: 4px; }
+.slot:not(.full) { border-color: #34343a; }
