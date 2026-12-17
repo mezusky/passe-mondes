@@ -4,7 +4,7 @@ window.GUILDE_CONFIG = {
   // (exemple : https://guilde-de-mezu.ton-compte.workers.dev). Sans « / » à la fin.
   API_URL: 'https://passe-mondes.mezusky.workers.dev',
 
-  YOUTUBE_URL: 'https://www.youtube.com/@Mezusky',
+  YOUTUBE_URL: 'https://www.youtube.com/@MezuskyGaming',
   // Ton adresse Twitch, par exemple https://www.twitch.tv/ton-pseudo (le bouton reste caché tant que c'est vide).
   TWITCH_URL: '',
   // ID client de ton application Twitch (dev.twitch.tv), pour le bouton « Se connecter avec Twitch ». Vide = bouton caché.
