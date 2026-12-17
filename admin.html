@@ -35,8 +35,17 @@
     <input id="vu" placeholder="Lien de la vidéo (facultatif)">
     <div class="grid2"><input id="hours" type="number" min="1" max="168" placeholder="Durée en heures (48)"><input id="hp" type="number" min="1" placeholder="PV imposés (test)"></div>
     <label class="soft" style="font-size:13px"><input id="force" type="checkbox" checked> Remplacer le boss en cours (il s'enfuit)</label>
+    <label class="soft" style="font-size:13px"><input id="special" type="checkbox"> Boss spécial (XP doublée, un tirage de butin en plus)</label>
     <button class="btn primary" id="spawn">Faire apparaître</button>
     <div class="row-btn"><button class="btn small" id="endDead">Le déclarer vaincu (butin pour tous)</button><button class="btn small" id="endFled">Le faire fuir</button><button class="btn small" id="stats">Voir les stats</button></div>
+  </div>
+
+  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+    <div class="row"><div class="label" style="color:var(--foudre)">Tes vidéos</div><button class="btn small" id="vref">Actualiser</button></div>
+    <label class="soft" style="font-size:13px"><input id="auto" type="checkbox"> Un boss à chaque nouvelle vidéo (les Shorts ne comptent pas)</label>
+    <div id="vstats" class="soft" style="font-size:14px">Entre ta clé admin pour voir tes chiffres.</div>
+    <button class="btn" id="spec" style="border-color:var(--L);color:var(--L)">✦ Boss spécial</button>
+    <span class="muted" style="font-size:12px">C'est toi qui décides, quand tu veux fêter quelque chose. Le boss en cours devient spécial (ou un boss spécial apparaît s'il n'y en a pas). Rien n'est annoncé ni promis aux joueurs.</span>
   </div>
 
   <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px">
@@ -105,9 +114,32 @@ fetch(API + '/api/data').then((r) => r.json()).then((d) => {
 loadHero();
 
 $('#spawn').onclick = async () => {
-  const j = await call('/api/admin/spawn', 'POST', { kind: $('#kind').value || undefined, videoTitle: $('#vt').value, videoUrl: $('#vu').value, hours: $('#hours').value || undefined, hp: $('#hp').value || undefined, force: $('#force').checked });
-  if (j) status(`${j.boss.name} est apparu avec ${fmt(j.boss.hpMax)} PV. Il grossit à chaque nouveau joueur.`, true);
+  const j = await call('/api/admin/spawn', 'POST', { kind: $('#kind').value || undefined, videoTitle: $('#vt').value, videoUrl: $('#vu').value, hours: $('#hours').value || undefined, hp: $('#hp').value || undefined, force: $('#force').checked, special: $('#special').checked });
+  if (j) status(`${j.boss.special ? 'Boss spécial : ' : ''}${j.boss.name} est apparu avec ${fmt(j.boss.hpMax)} PV. Il grossit à chaque nouveau joueur.`, true);
 };
+
+async function loadVideos(refresh) {
+  if (!$('#key').value) return;
+  const j = await call('/api/admin/auto' + (refresh ? '?refresh=1' : ''), 'GET');
+  if (!j) return;
+  $('#auto').checked = j.on;
+  const st = j.stats; let html = '';
+  if (st) {
+    // repère simple : la nouvelle vidéo comparée à ce que tes vidéos font d'habitude au total
+    const pct = st.median ? Math.round((st.views / st.median) * 100) : null;
+    const hot = pct !== null && pct >= 100 && st.hours < 24 * 7;
+    html += `Dernière vidéo : <b>${esc(st.title)}</b><br>${fmt(st.views)} vues en ${st.hours < 48 ? st.hours + ' h' : Math.round(st.hours / 24) + ' jours'} · une de tes vidéos fait d'habitude ${fmt(st.median)} vues au total`
+      + (pct !== null ? `<br><b style="color:${hot ? 'var(--L)' : 'var(--soft)'}">${hot ? `🔥 Elle cartonne : déjà ${pct} % d'une vidéo habituelle, en moins d'une semaine` : `${pct} % d'une vidéo habituelle pour l'instant`}</b>` : '');
+  } else html += 'Pas encore de chiffres : clique sur Actualiser.';
+  if (j.pending) html += `<br><span class="muted">En attente : un boss pour « ${esc(j.pending.title)} » dès que le boss en cours est fini.</span>`;
+  $('#vstats').innerHTML = html;
+}
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+$('#vref').onclick = () => loadVideos(true);
+$('#key').addEventListener('change', () => loadVideos(false));
+loadVideos(false);
+$('#auto').onchange = async () => { const j = await call('/api/admin/auto', 'POST', { on: $('#auto').checked }); if (j) { status(j.message, true); loadVideos(false); } };
+$('#spec').onclick = async () => { if (!confirm('Lancer un boss spécial ?')) return; const j = await call('/api/admin/special', 'POST', {}); if (j) status(j.message, true); };
 $('#endDead').onclick = async () => { if (!confirm('Déclarer le boss vaincu et distribuer le butin ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'dead' }); if (j) status(`Boss vaincu : ${j.rewarded} joueur(s) récompensé(s).`, true); };
 $('#endFled').onclick = async () => { if (!confirm('Faire fuir le boss ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'fled' }); if (j) status('Le boss a fui.', true); };
 $('#stats').onclick = async () => { const j = await call('/api/admin/stats', 'GET'); if (j) status(`${j.players} joueurs au total, ${j.activeThisWeek} actifs cette semaine.`, true); };
