@@ -109,13 +109,13 @@
       if (!b) { app.innerHTML = `<div class="card" style="padding:28px"><h2 style="margin:0 0 8px">Aucun boss pour l'instant</h2><p class="soft">Un boss apparaît quand une vidéo de la chaîne passe un palier de vues. Abonne-toi à la chaîne pour ne pas le rater… ou reviens plus tard !</p></div>`; return; }
       const alive = b.status === 'active';
       const pct = Math.max(0, (b.hp / b.hpMax) * 100);
-      const weak = b.weakness ? `<span class="chip ${b.weakness.el}">${EL[b.weakness.el]}</span> <span class="muted">${b.weakness.viaEsprit ? 'vue grâce à ton Éclat de l\'Esprit' : 'découverte par ' + esc(b.weakness.by)}</span>` : '<span class="chip unk">???</span> <span class="muted">à découvrir : essaie les trois éléments</span>';
+      const weak = b.noWeak ? '<span class="chip unk">Aucune</span> <span class="muted">tous les éléments se valent</span>' : b.weakness ? `<span class="chip ${b.weakness.el}">${EL[b.weakness.el]}</span> <span class="muted">${b.weakness.viaEsprit ? 'vue grâce à ton Éclat de l\'Esprit' : 'découverte par ' + esc(b.weakness.by)}</span>` : '<span class="chip unk">???</span> <span class="muted">à découvrir : essaie les trois éléments</span>';
       const mine = state.mine || { attacks: 0, damage: 0 };
       const ends = alive ? timeLeft(b.endsAt) : b.status === 'dead' ? 'Vaincu !' : 'Il s\'est enfui…';
       app.innerHTML = `
       <div class="fight">
         <section class="card boss-card" aria-label="Boss du moment">
-          <div class="stage ${b.phase === 2 ? 'p2' : ''} ${alive ? '' : 'dead'} ${b.diving ? 'diving' : ''}" id="stage">
+          <div class="stage ${b.phase === 2 ? 'p2' : ''} ${alive ? '' : 'dead'} ${b.diving ? 'diving' : ''} ${b.special ? 'special' : ''}" id="stage">
             <img src="${bossImg(b.kind)}" alt="${esc(b.name)}">
             <div class="flash" id="flash"></div>
             ${b.rage ? '<div class="banner" style="color:#ff8a5c">Roulade de rage : coups ×2 !</div>' : ''}
@@ -358,6 +358,7 @@
         const l = log[k] || { seen: 0, beaten: 0, found: {} };
         const weak = b.phases.map((ph, i) => {
           if (ph.weak === 'rotate') return '<span class="chip unk">Change toutes les 10 min</span>';
+          if (!ph.weak) return '<span class="chip unk">Aucune</span>';
           const f = l.found['p' + (i + 1)];
           return (b.phases.length > 1 ? `<span class="muted">Phase ${i + 1} :</span> ` : '') + (f ? `<span class="chip ${f.el}">${EL[f.el]}</span> <span class="muted">par ${esc(f.by)}</span>` : '<span class="chip unk">???</span>');
         }).join('<br>');
