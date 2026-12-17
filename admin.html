@@ -51,10 +51,11 @@
   </div>
 
   <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-    <div class="row"><div class="label" style="color:#e5484d">Sécurité · faux sites</div><button class="btn small" id="shref">Actualiser</button></div>
+    <div class="row"><div class="label" style="color:#e5484d">Sécurité · faux sites</div><span class="row-btn"><button class="btn small" id="shwatch">Lancer la veille</button><button class="btn small" id="shref">Actualiser</button></span></div>
+    <div id="shwinfo" class="muted" style="font-size:12px"></div>
     <div id="shlist" class="soft" style="font-size:14px">Entre ta clé admin pour voir les signalements.</div>
     <div class="row-btn"><input id="shnew" placeholder="Bloquer un site (ex. faux-ankama.com)" style="flex:1"><button class="btn small" id="shadd">Bloquer</button></div>
-    <span class="muted" style="font-size:12px">Les sites signalés depuis l'extension attendent ta décision. Un site bloqué l'est pour tout le monde dans les 6 h.</span>
+    <span class="muted" style="font-size:12px">Les sites signalés depuis l'extension attendent ta décision : « Bloquer » pour un faux site (phishing), « Avertir » pour un site à risque (triche, téléchargements). La veille lit toutes les 6 h les listes publiques de phishing et bloque d'office les faux sites qui visent nos jeux. Un changement arrive chez tout le monde dans les 6 h.</span>
   </div>
 
   <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
@@ -160,11 +161,17 @@ $('#evstop').onclick = async () => { const j = await call('/api/admin/event', 'P
 async function loadShield() {
   if (!$('#key').value) return;
   const j = await call('/api/admin/shield', 'GET'); if (!j) return;
-  const pend = j.items.filter((x) => x.status === 'pending'); const blk = j.items.filter((x) => x.status === 'blocked');
-  const row = (x) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(x.domain)}</b> <span class="muted">${x.status === 'pending' ? `${x.reports} signalement${x.reports > 1 ? 's' : ''}` : esc(x.note || 'bloqué')}</span></span><span class="row-btn">${x.status === 'pending' ? `<button class="btn small" data-sh="block" data-d="${esc(x.domain)}">Bloquer</button><button class="btn small" data-sh="reject" data-d="${esc(x.domain)}">Pas un faux site</button>` : `<button class="btn small" data-sh="unblock" data-d="${esc(x.domain)}">Débloquer</button>`}</span></div>`;
-  $('#shlist').innerHTML = `<div style="margin-bottom:6px">${pend.length ? `<b>${pend.length} à vérifier</b>` : 'Aucun signalement en attente.'} · ${blk.length} site${blk.length > 1 ? 's' : ''} bloqué${blk.length > 1 ? 's' : ''}</div>` + pend.map(row).join('') + (blk.length ? `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Sites bloqués</summary>${blk.map(row).join('')}</details>` : '');
+  const names = j.reasonNames || {};
+  const w = j.watch; $('#shwinfo').textContent = w ? `Dernière veille : ${new Date(w.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · ${w.found} site(s) visant nos jeux dans les listes, ${w.added} ajouté(s)${w.errors && w.errors.length ? ' · erreur : ' + w.errors.join(', ') : ''}` : 'La veille n\'a pas encore tourné.';
+  const pend = j.items.filter((x) => x.status === 'pending'); const blk = j.items.filter((x) => x.status === 'blocked' && x.level !== 'warn'); const wrn = j.items.filter((x) => x.status === 'blocked' && x.level === 'warn');
+  const why = (x) => Object.entries(x.reasons || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(names[k] || k)}${n > 1 ? ' ×' + n : ''}`).join(', ');
+  const src = (x) => x.source === 'feed' ? 'veille' : x.source === 'admin' ? 'ajouté par toi' : 'signalé';
+  const row = (x) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px"><span><b>${esc(x.domain)}</b> <span class="muted">${x.status === 'pending' ? `${x.reports} signalement${x.reports > 1 ? 's' : ''}${why(x) ? ' · ' + why(x) : ''}` : `${src(x)}${x.note ? ' · ' + esc(x.note) : ''}`}</span></span><span class="row-btn">${x.status === 'pending' ? `<button class="btn small" data-sh="block" data-d="${esc(x.domain)}">Bloquer</button><button class="btn small" data-sh="warn" data-d="${esc(x.domain)}">Avertir</button><button class="btn small" data-sh="reject" data-d="${esc(x.domain)}">Rien à signaler</button>` : `<button class="btn small" data-sh="unblock" data-d="${esc(x.domain)}">Retirer</button>`}</span></div>`;
+  const list = (t, a) => a.length ? `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">${t} (${a.length})</summary>${a.map(row).join('')}</details>` : '';
+  $('#shlist').innerHTML = `<div style="margin-bottom:6px">${pend.length ? `<b>${pend.length} à vérifier</b>` : 'Aucun signalement en attente.'} · ${blk.length} bloqué${blk.length > 1 ? 's' : ''} · ${wrn.length} avec avertissement</div>` + pend.map(row).join('') + list('Sites bloqués', blk) + list('Sites avec avertissement', wrn);
   document.querySelectorAll('[data-sh]').forEach((b) => b.onclick = async () => { const r = await call('/api/admin/shield', 'POST', { domain: b.dataset.d, action: b.dataset.sh }); if (r) { status(r.message, true); loadShield(); } });
 }
+$('#shwatch').onclick = async () => { const r = await call('/api/admin/shield/watch', 'POST', {}); if (r) { status(r.message, true); loadShield(); } };
 $('#key').addEventListener('change', loadShield); loadShield();
 $('#shref').onclick = loadShield;
 $('#shadd').onclick = async () => { const r = await call('/api/admin/shield', 'POST', { domain: $('#shnew').value, action: 'block', note: 'Ajouté à la main' }); if (r) { status(r.message, true); $('#shnew').value = ''; loadShield(); } };
