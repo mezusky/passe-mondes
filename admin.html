@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Passe-Mondes · Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Cinzel:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main style="max-width:640px;display:flex;flex-direction:column;gap:16px">
+  <h1 style="margin:0">Admin des Passe-Mondes</h1>
+  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+    <div class="label">Clé admin</div>
+    <input id="key" type="password" placeholder="La clé ADMIN_KEY que tu as choisie">
+    <span class="muted" style="font-size:12px">Elle reste sur cet appareil uniquement.</span>
+  </div>
+  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+    <div class="label">Faire apparaître un boss</div>
+    <select id="kind"><option value="">Le suivant dans la rotation</option></select>
+    <input id="vt" placeholder="Titre de la vidéo qui a passé le palier">
+    <input id="vu" placeholder="Lien de la vidéo (https://youtu.be/…)">
+    <div style="display:flex;gap:10px"><input id="hours" type="number" min="1" max="168" placeholder="Durée en heures (48)" style="flex:1"><input id="hp" type="number" min="1" placeholder="PV imposés (test)" style="flex:1"></div>
+    <label class="soft" style="font-size:13px"><input id="force" type="checkbox"> Remplacer le boss en cours (il s'enfuit)</label>
+    <button class="btn primary" id="spawn">Faire apparaître</button>
+  </div>
+  <div class="card" style="padding:16px;display:flex;gap:10px;flex-wrap:wrap">
+    <button class="btn" id="endDead">Terminer le boss : vaincu</button>
+    <button class="btn" id="endFled">Terminer le boss : enfui</button>
+    <button class="btn" id="stats">Voir les stats</button>
+  </div>
+  <pre id="out" class="msg" style="white-space:pre-wrap;min-height:60px"></pre>
+</main>
+<script src="config.js"></script>
+<script>
+const API = (window.GUILDE_CONFIG.API_URL || '').replace(/\/+$/, '');
+const $ = (s) => document.querySelector(s);
+try { $('#key').value = localStorage.getItem('guilde_admin') || ''; } catch {}
+$('#key').addEventListener('change', () => { try { localStorage.setItem('guilde_admin', $('#key').value); } catch {} });
+async function call(path, method, body) {
+  const r = await fetch(API + path, { method, headers: { 'Content-Type': 'application/json', 'X-Admin-Key': $('#key').value }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  $('#out').textContent = JSON.stringify(j, null, 2);
+}
+fetch(API + '/api/data').then((r) => r.json()).then((d) => {
+  for (const [k, b] of Object.entries(d.bosses)) $('#kind').insertAdjacentHTML('beforeend', `<option value="${k}">${b.name}${b.final ? ' (boss final)' : ''}</option>`);
+});
+$('#spawn').onclick = () => call('/api/admin/spawn', 'POST', { kind: $('#kind').value || undefined, videoTitle: $('#vt').value, videoUrl: $('#vu').value, hours: $('#hours').value || undefined, hp: $('#hp').value || undefined, force: $('#force').checked });
+$('#endDead').onclick = () => confirm('Déclarer le boss vaincu et distribuer le butin ?') && call('/api/admin/end', 'POST', { outcome: 'dead' });
+$('#endFled').onclick = () => confirm('Faire fuir le boss ?') && call('/api/admin/end', 'POST', { outcome: 'fled' });
+$('#stats').onclick = () => call('/api/admin/stats', 'GET');
+</script>
+</body>
+</html>
