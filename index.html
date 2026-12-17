@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passe-Mondes</title>
+<meta name="description" content="Le mini-jeu de boss de la chaîne Mezusky Gaming : attaque les boss, monte ton héros, collectionne le butin.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cinzel:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="img/objets/eclat_temps.webp">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#combat">Passe-Mondes</a>
+    <nav class="tabs" aria-label="Menu">
+      <a href="#combat" data-tab="combat">Boss du moment</a>
+      <a href="#fiche" data-tab="fiche">Ma fiche</a>
+      <a href="#carnet" data-tab="carnet">Carnet de chasse</a>
+      <a href="#butin" data-tab="butin">Butin</a>
+      <a href="#classement" data-tab="classement">Classement</a>
+    </nav>
+    <div class="socials">
+      <a class="soc yt" id="lnk-yt" target="_blank" rel="noopener"><i></i><span class="lbl">YouTube</span></a>
+      <a class="soc tw hidden" id="lnk-tw" target="_blank" rel="noopener"><i></i><span class="lbl">Twitch</span></a>
+    </div>
+    <div class="who" id="who"></div>
+  </div>
+</header>
+
+<main id="app"><div class="msg">Chargement…</div></main>
+
+<nav class="bottom" aria-label="Navigation">
+  <a href="#combat" data-tab="combat">Boss</a>
+  <a href="#fiche" data-tab="fiche">Fiche</a>
+  <a href="#carnet" data-tab="carnet">Carnet</a>
+  <a href="#butin" data-tab="butin">Butin</a>
+  <a href="#classement" data-tab="classement">Top</a>
+</nav>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

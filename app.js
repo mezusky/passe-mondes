@@ -1,0 +1,301 @@
+// Passe-Mondes : le site (sans framework)
+(() => {
+  const CFG = window.GUILDE_CONFIG || {};
+  const API = (CFG.API_URL || '').replace(/\/+$/, '');
+  const $ = (s, r = document) => r.querySelector(s);
+  const app = $('#app');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const EL = { feu: 'Feu', givre: 'Givre', foudre: 'Foudre' };
+  const fmt = (n) => Number(n || 0).toLocaleString('fr-FR');
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch { /* navigation privée */ } },
+    del(k) { try { localStorage.removeItem(k); } catch { /* */ } },
+  };
+  let token = store.get('guilde_token');
+  let DATA = null; let ME = null;
+
+  // liens réseaux
+  if (CFG.YOUTUBE_URL) $('#lnk-yt').href = CFG.YOUTUBE_URL; else $('#lnk-yt').classList.add('hidden');
+  if (CFG.TWITCH_URL) { $('#lnk-tw').href = CFG.TWITCH_URL; $('#lnk-tw').classList.remove('hidden'); }
+
+  async function api(path, opts = {}) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const r = await fetch(API + path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || 'Erreur réseau'); e.status = r.status; throw e; }
+    return j;
+  }
+  const bossImg = (kind) => `img/boss/${kind}.webp`;
+  const itemImg = (key) => `img/objets/${key}.webp`;
+  const heroImg = (hero, tier) => `img/heros/${hero}-${tier + 1}.webp`;
+
+  async function loadMe() {
+    if (!token) { ME = null; return null; }
+    try { ME = (await api('/api/me')).me; } catch (e) { if (e.status === 401) { token = null; store.del('guilde_token'); } ME = null; }
+    $('#who').textContent = ME ? `${ME.pseudo} · Niv ${ME.level}` : '';
+    return ME;
+  }
+  async function ensurePlayer() {
+    if (token && ME) return ME;
+    const pseudo = 'Aventurier ' + Math.floor(1000 + Math.random() * 9000);
+    const r = await api('/api/player', { method: 'POST', body: { pseudo, hero: 'garcon' } });
+    token = r.token; store.set('guilde_token', token); ME = r.me; justCreated = true;
+    $('#who').textContent = `${ME.pseudo} · Niv ${ME.level}`;
+    return ME;
+  }
+  let justCreated = false;
+  function twitchLogin() {
+    const st = Math.random().toString(36).slice(2); store.set('guilde_tw_state', st);
+    const back = location.origin + location.pathname.replace(/[^/]*$/, '') + 'twitch.html';
+    location.href = 'https://id.twitch.tv/oauth2/authorize?' + new URLSearchParams({ client_id: CFG.TWITCH_CLIENT_ID, redirect_uri: back, response_type: 'token', scope: '', state: st });
+  }
+  const twBtn = (label) => CFG.TWITCH_CLIENT_ID ? `<button class="btn" id="twl" style="background:#9146ff;border-color:#9146ff;color:#fff">${label}</button>` : '';
+
+  // ---------------- onglets ----------------
+  let stopTab = null;
+  async function show() {
+    const tab = (location.hash || '#combat').slice(1);
+    document.querySelectorAll('[data-tab]').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
+    if (stopTab) { stopTab(); stopTab = null; }
+    try {
+      if (!DATA) DATA = await api('/api/data');
+      await loadMe();
+      if (tab === 'fiche') await viewSheet();
+      else if (tab === 'carnet') await viewLog();
+      else if (tab === 'butin') await viewLoot();
+      else if (tab === 'classement') await viewTop();
+      else await viewFight();
+    } catch (e) {
+      app.innerHTML = `<div class="msg err">Impossible de joindre le serveur du jeu (${esc(e.message)}). Réessaie dans un instant.</div>`;
+    }
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', show);
+
+  // ---------------- combat ----------------
+  async function viewFight() {
+    let state = await api('/api/boss');
+    let queue = []; let sending = false; let lastClick = 0;
+    const render = () => {
+      const b = state.boss;
+      if (!b) { app.innerHTML = `<div class="card" style="padding:28px"><h2 style="margin:0 0 8px">Aucun boss pour l'instant</h2><p class="soft">Un boss apparaît quand une vidéo de la chaîne passe un palier de vues. Abonne-toi à la chaîne pour ne pas le rater… ou reviens plus tard !</p></div>`; return; }
+      const alive = b.status === 'active';
+      const pct = Math.max(0, (b.hp / b.hpMax) * 100);
+      const weak = b.weakness ? `<span class="chip ${b.weakness.el}">${EL[b.weakness.el]}</span> <span class="muted">${b.weakness.viaEsprit ? 'vue grâce à ton Éclat de l\'Esprit' : 'découverte par ' + esc(b.weakness.by)}</span>` : '<span class="chip unk">???</span> <span class="muted">à découvrir : essaie les trois éléments</span>';
+      const mine = state.mine || { attacks: 0, damage: 0 };
+      const ends = alive ? timeLeft(b.endsAt) : b.status === 'dead' ? 'Vaincu !' : 'Il s\'est enfui…';
+      app.innerHTML = `
+      <div class="fight">
+        <section class="card boss-card" aria-label="Boss du moment">
+          <div class="stage ${b.phase === 2 ? 'p2' : ''} ${alive ? '' : 'dead'} ${b.diving ? 'diving' : ''}" id="stage">
+            <img src="${bossImg(b.kind)}" alt="${esc(b.name)}">
+            <div class="flash" id="flash"></div>
+            ${b.rage ? '<div class="banner" style="color:#ff8a5c">Roulade de rage : coups ×2 !</div>' : ''}
+            ${b.diving ? '<div class="banner" style="color:#6cb8ff">Il a plongé… il remonte dans un instant</div>' : ''}
+            ${b.big ? `<div class="banner" style="top:auto;bottom:14px">Coup de l'Éclat de la Puissance : ${esc(b.big.pseudo)} · ${fmt(b.big.dmg)}</div>` : ''}
+          </div>
+          <div class="boss-info">
+            ${b.video ? `<div class="muted" style="font-size:13px">Réveillé par la vidéo <a href="${esc(b.video.url)}" target="_blank" rel="noopener" style="color:var(--text);font-weight:600">« ${esc(b.video.title)} »</a></div>` : ''}
+            <div class="row"><div><div class="serif" style="font-size:28px">${esc(b.name)}</div><div class="soft" style="font-size:14px">${esc(b.title)}${b.phases > 1 ? ` · phase ${b.phase}/2` : ''}</div></div>
+              <div style="text-align:right;font-size:13px" class="muted">${ends}<br>${fmt(b.participants)} joueur${b.participants > 1 ? 's' : ''}</div></div>
+            <div class="bar"><div style="width:${pct}%"></div></div>
+            <div class="row" style="font-size:12px"><span class="muted">${fmt(b.hp)} / ${fmt(b.hpMax)} PV</span><span>Faiblesse : ${weak}</span></div>
+            ${b.guardHp > 0 ? `<div class="label" style="color:var(--givre)">Gardes à abattre d'abord : ${fmt(b.guardHp)} PV</div>` : ''}
+            ${alive ? `<div class="attacks">${['feu', 'givre', 'foudre'].map((e, i) => `<button class="atk ${e}" data-el="${e}" type="button">${EL[e]}<kbd>${i + 1}</kbd><span class="cd"></span></button>`).join('')}</div>
+            <div class="row" style="font-size:13px"><span class="muted">Tes attaques comptées : <b style="color:var(--text)">${mine.attacks}</b> / ${DATA.rules.attackCap} · dégâts : ${fmt(mine.damage)}</span>${b.heals ? `<span style="color:#5be38a">Attention : ${EL[b.heals]} le soigne</span>` : ''}</div>`
+            : `<div class="msg">${b.status === 'dead' ? 'Le boss est tombé ! L\'XP et le butin ont été distribués : regarde ta fiche.' : 'Le boss s\'est enfui. Tu gardes l\'XP de participation.'}</div>`}
+            ${!ME ? '<div class="muted" style="font-size:13px">Pas encore de héros ? Attaque quand même : il est créé à ta première attaque, tu le personnaliseras après.</div>' : ''}
+            <div class="muted" style="font-size:13px">${esc(b.mechanic)}</div>
+            <div id="rew"></div>
+          </div>
+        </section>
+        <aside class="side">
+          <div class="card"><div class="label">Top des dégâts</div>
+            <ol class="top">${(b.top || []).map((p) => `<li>${esc(p.pseudo)} <span>${fmt(p.damage)}</span></li>`).join('') || '<li class="muted">Personne encore. Sois le premier !</li>'}</ol></div>
+          <div class="card"><div class="label">Comment ça marche</div>
+            <p class="soft" style="font-size:13px;line-height:1.5;margin:8px 0 0">Choisis un élément et tape. La bonne faiblesse fait <b>×3</b>. Une attaque par seconde, ${DATA.rules.attackCap} comptées par boss. Quand il tombe, chacun gagne de l'XP et un tirage de butin (dès ${DATA.rules.minAttacksForLoot} attaques).</p>
+            <p class="soft" style="font-size:13px;line-height:1.5;margin:8px 0 0">Sur le live Twitch, des boss surgissent aussi : tape <b>!feu</b>, <b>!givre</b> ou <b>!foudre</b> dans le chat.</p></div>
+        </aside>
+      </div>`;
+      app.querySelectorAll('.atk').forEach((btn) => btn.addEventListener('click', () => attack(btn.dataset.el)));
+      if (justCreated) { justCreated = false; $('#rew').innerHTML = `<div class="msg">Ton héros <b>${esc(ME.pseudo)}</b> est né ! Personnalise-le (pseudo, garçon ou fille) dans <a href="#fiche">Ma fiche</a>.</div>`; }
+    };
+    const timeLeft = (t) => { const ms = t - Date.now(); if (ms <= 0) return 'Se termine…'; const h = Math.floor(ms / 3600000); const m = Math.floor((ms % 3600000) / 60000); return `Disparaît dans <b style="color:var(--text)">${h} h ${m} min</b>`; };
+
+    async function attack(el) {
+      const t = Date.now();
+      if (t - lastClick < 1000) return; // une attaque par seconde
+      lastClick = t;
+      app.querySelectorAll('.atk .cd').forEach((c) => { c.style.transition = 'none'; c.style.width = '100%'; requestAnimationFrame(() => { c.style.transition = 'width 1s linear'; c.style.width = '0'; }); });
+      const stage = $('#stage'); if (stage) { stage.classList.remove('hit'); void stage.offsetWidth; stage.classList.add('hit'); }
+      const f = $('#flash'); if (f) { f.style.background = `var(--${el})`; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+      queue.push(el);
+      if (!ME) { try { await ensurePlayer(); } catch (e) { $('#rew').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; } }
+    }
+    async function flush() {
+      if (sending || !queue.length || !token) return;
+      sending = true; const list = queue.splice(0, 30);
+      try {
+        const r = await api('/api/attack', { method: 'POST', body: { attacks: list, bossId: state.boss?.id } });
+        if (r.late) { $('#rew').innerHTML = `<div class="msg">Éclat du Temps : participation tardive, +${r.xp} XP.</div>`; sending = false; return; }
+        state = { ...state, boss: r.boss, mine: r.mine };
+        render();
+        showNumbers(r.results || []);
+        if (r.reward) showReward(r.reward);
+        if (r.results?.some((x) => x.discovered)) toast(`Tu as découvert la faiblesse : ${EL[r.results.find((x) => x.discovered).el]} !`);
+      } catch (e) { $('#rew') && ($('#rew').innerHTML = `<div class="msg err">${esc(e.message)}</div>`); }
+      sending = false;
+    }
+    function showNumbers(res) {
+      const stage = $('#stage'); if (!stage) return;
+      res.forEach((x, i) => setTimeout(() => {
+        const n = document.createElement('div');
+        n.className = 'num' + (x.crit ? ' crit' : '') + (x.weak ? ' weak' : '') + (x.heal !== undefined ? ' heal' : '');
+        n.style.left = (25 + Math.random() * 50) + '%'; n.style.top = (30 + Math.random() * 30) + '%';
+        n.style.color = x.heal !== undefined ? '' : (x.weak ? '#fff' : `var(--${x.el})`);
+        n.textContent = x.dive ? 'plouf' : x.heal !== undefined ? `+${x.heal} PV` : (x.crit ? 'CRIT ' : '') + x.dmg + (x.weak ? ' ×3' : '');
+        stage.appendChild(n); setTimeout(() => n.remove(), 1200);
+      }, i * 120));
+    }
+    function showReward(rw) {
+      const items = (rw.loot || []).map((l) => {
+        const d = DATA.items[l.key] || DATA.eclats[l.key];
+        return `<div class="it" style="border-top-color:var(--${l.eclat ? 'M' : DATA.items[l.key].rarity})"><img class="ico" src="${itemImg(l.key)}" alt=""><b>${esc(d.name)}</b>${l.duplicate ? `<span class="muted">déjà obtenu · +${l.xp} XP</span>` : ''}</div>`;
+      }).join('');
+      $('#rew').innerHTML = `<div class="msg"><b>Victoire !</b> +${rw.xp} XP${rw.levels ? ` · +${rw.levels} niveau${rw.levels > 1 ? 'x' : ''}` : ''}${items ? `<div class="inv" style="margin-top:10px">${items}</div>` : ''}</div>`;
+    }
+    const onKey = (e) => { const k = { 1: 'feu', 2: 'givre', 3: 'foudre' }[e.key]; if (k && state.boss?.status === 'active') attack(k); };
+    document.addEventListener('keydown', onKey);
+    render();
+    const iFlush = setInterval(flush, 3000);
+    const iPoll = setInterval(async () => { if (!queue.length && !sending) { try { const s = await api('/api/boss'); state = s; render(); } catch { /* */ } } }, 15000);
+    stopTab = () => { clearInterval(iFlush); clearInterval(iPoll); document.removeEventListener('keydown', onKey); flush(); };
+  }
+
+  function toast(t) {
+    const d = document.createElement('div'); d.className = 'msg'; d.textContent = t;
+    Object.assign(d.style, { position: 'fixed', left: '50%', bottom: '80px', transform: 'translateX(-50%)', zIndex: 50 });
+    document.body.appendChild(d); setTimeout(() => d.remove(), 3500);
+  }
+
+  // ---------------- fiche ----------------
+  async function viewSheet() {
+    if (!ME) {
+      app.innerHTML = `<div class="card" style="padding:24px;display:flex;flex-direction:column;gap:14px;max-width:560px">
+        <h2 style="margin:0">Crée ton héros</h2>
+        <p class="soft" style="margin:0">Un Passe-Monde, garçon ou fille, qui grandit avec toi : un nouveau look tous les 50 niveaux.</p>
+        <input id="np" maxlength="24" placeholder="Ton pseudo">
+        <div style="display:flex;gap:10px"><button class="btn" data-h="garcon">Garçon</button><button class="btn" data-h="fille">Fille</button></div>
+        ${CFG.TWITCH_CLIENT_ID ? `<div class="muted" style="font-size:13px">Tu joues déjà sur le live Twitch ? Retrouve ton héros :</div>${twBtn('Se connecter avec Twitch')}` : ''}
+        <hr style="border:0;border-top:1px solid var(--line);width:100%">
+        <div class="label">Tu as déjà un héros sur un autre appareil ?</div>
+        <div style="display:flex;gap:10px"><input id="rc" placeholder="Code de récupération" style="flex:1"><button class="btn" id="rcb">Récupérer</button></div>
+        <div id="err"></div></div>`;
+      app.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', async () => {
+        try { const r = await api('/api/player', { method: 'POST', body: { pseudo: $('#np').value, hero: b.dataset.h } }); token = r.token; store.set('guilde_token', token); show(); }
+        catch (e) { $('#err').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+      }));
+      $('#twl')?.addEventListener('click', twitchLogin);
+      $('#rcb').addEventListener('click', async () => { token = $('#rc').value.trim(); store.set('guilde_token', token); if (await loadMe()) show(); else $('#err').innerHTML = '<div class="msg err">Code inconnu.</div>'; });
+      return;
+    }
+    const m = ME; const tierCls = 't' + m.tier;
+    const next = DATA.tiers[m.tier + 1];
+    const slot = (s) => {
+      const k = m.equip[s]; const it = k && DATA.items[k];
+      const owned = m.items.filter((x) => DATA.items[x].slot === s);
+      return `<div class="slot ${it ? 'full' : ''}" style="${it ? `border-color:var(--${it.rarity})` : ''}">
+        <div class="label" style="font-size:10px">${DATA.slotNames[s]}</div>
+        ${it ? `<img class="ico" src="${itemImg(k)}" alt="">` : '<div class="ico" style="border:1px dashed #2e2e32"></div>'}
+        <select data-slot="${s}" style="width:100%;font-size:12px;padding:5px"><option value="">${owned.length ? '— vide —' : 'aucun objet'}</option>${owned.map((x) => `<option value="${x}" ${x === k ? 'selected' : ''}>${esc(DATA.items[x].name)}</option>`).join('')}</select>
+      </div>`;
+    };
+    const bonusTxt = (b) => Object.entries(b).filter(([, v]) => v > 0).map(([k, v]) => ({ dmg: `+${v} % dégâts`, feu: `+${v} % Feu`, givre: `+${v} % Givre`, foudre: `+${v} % Foudre`, crit: `+${v} % critique`, loot: `+${v} % butin`, weak: `+${v} % sur la faiblesse`, free: `${v} % attaque gratuite` }[k])).join(', ') || 'Aucun bonus pour l\'instant';
+    app.innerHTML = `
+    <div class="sheet">
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="hero-frame ${tierCls}"><img src="${heroImg(m.hero, m.tier)}" alt="${esc(m.pseudo)}, palier ${esc(m.tierName)}"></div>
+        <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div><div class="soft">Niveau ${m.level} · ${esc(m.tierName)}</div></div>
+        <div><div class="bar xp"><div style="width:${m.xpNext ? (m.xp / m.xpNext) * 100 : 100}%"></div></div>
+          <div class="row" style="font-size:12px;margin-top:6px"><span class="muted">${fmt(m.xp)} / ${fmt(m.xpNext)} XP</span><span class="muted">${next ? `${next[m.hero]} au niveau ${next.min}` : 'Palier maximum'}</span></div>
+          ${m.rested ? `<div style="font-size:12px;color:#8fd0ff;margin-top:4px">XP de repos : ${fmt(m.rested)} (tes gains sont doublés)</div>` : ''}</div>
+        <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+          <div class="label">Personnaliser</div>
+          <input id="ps" maxlength="24" value="${esc(m.pseudo)}">
+          <div style="display:flex;gap:8px"><button class="btn small" data-h="garcon" ${m.hero === 'garcon' ? 'style="border-color:#ededed"' : ''}>Garçon</button><button class="btn small" data-h="fille" ${m.hero === 'fille' ? 'style="border-color:#ededed"' : ''}>Fille</button><button class="btn small" id="sv" style="margin-left:auto">Enregistrer</button></div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="card" style="padding:16px 18px"><div class="row"><div class="label">Équipement</div><div class="muted" style="font-size:12px">${esc(bonusTxt(m.bonus))}</div></div>
+          <div class="grid-slots" style="margin-top:12px">${DATA.slots.map(slot).join('')}</div></div>
+        <div class="card" style="padding:16px 18px"><div class="row"><div class="label">Statistiques</div><div style="font-size:13px">${m.points ? `<b style="color:var(--L)">${m.points} point${m.points > 1 ? 's' : ''} à placer</b>` : '<span class="muted">1 point par niveau</span>'}</div></div>
+          ${[['force', 'Force', '+1 % de dégâts par point'], ['precision', 'Précision', '+0,2 % de critique par point'], ['fortune', 'Fortune', '+0,2 % de butin par point']].map(([k, n, d]) => `<div class="stat" style="margin-top:10px"><b>${n}</b><span class="muted" style="font-size:12px">${d}</span><span class="v">${m.stats[k]}</span>${m.points ? `<button class="btn small" data-st="${k}">+1</button>` : ''}</div>`).join('')}</div>
+        <div class="card" style="padding:16px 18px"><div class="row"><div class="label">Gantelet des Mondes</div><div class="muted" style="font-size:12px">${m.eclats.length} Éclat${m.eclats.length > 1 ? 's' : ''} d'Infini sur 6</div></div>
+          <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => { const on = m.eclats.includes(k); return `<div class="gem ${on ? '' : 'off'}" title="${on ? esc(e.effect) : ''}"><img src="${itemImg(k)}" alt=""><span style="color:${on ? e.color : 'var(--muted)'};font-weight:700">${on ? esc(e.name) : '???'}</span></div>`; }).join('')}</div></div>
+        <div class="card" style="padding:16px 18px"><div class="label">Ma collection · ${m.items.length} objet${m.items.length > 1 ? 's' : ''}</div>
+          <div class="inv" style="margin-top:12px">${m.items.map((k) => { const it = DATA.items[k]; return `<div class="it" style="border-top-color:var(--${it.rarity})"><img class="ico" src="${itemImg(k)}" alt=""><b>${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span></div>`; }).join('') || '<span class="muted" style="grid-column:1/-1">Bats un boss (au moins 20 attaques) pour ton premier objet.</span>'}</div></div>
+        <div class="card" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+          <div class="label">Jouer sur le live Twitch</div>
+          ${m.linked.twitch ? '<p class="soft" style="margin:0;font-size:14px">✓ Ton compte Twitch est relié : tes <b>!feu</b>, <b>!givre</b>, <b>!foudre</b> en live comptent pour ce héros, et tu le retrouves dans l\'extension sous le stream.</p>'
+            : `<p class="soft" style="margin:0;font-size:14px">Relie ton compte Twitch pour que tes attaques en live comptent pour ce héros. Si tu as déjà joué en live, tes deux héros sont réunis (on garde le plus avancé, avec tous les objets).</p><div>${twBtn('Relier mon compte Twitch')}</div>`}
+        </div>
+        <div class="card" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+          <div class="label">Garder mon héros</div>
+          <p class="soft" style="margin:0;font-size:14px">Ton héros est enregistré sur cet appareil. Pour le retrouver ailleurs, garde ton code de récupération (ne le partage avec personne).</p>
+          <div><button class="btn small" id="shc">Afficher mon code de récupération</button></div><div id="rcv"></div>
+          <div class="muted" style="font-size:12px"><a href="vie-privee.html">Données et vie privée</a> · <a href="#" id="del">Supprimer mon héros</a></div>
+        </div>
+      </div>
+    </div>`;
+    let hero = m.hero;
+    app.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', () => { hero = b.dataset.h; app.querySelectorAll('[data-h]').forEach((x) => x.style.borderColor = x === b ? '#ededed' : ''); }));
+    $('#sv').addEventListener('click', async () => { try { await api('/api/me/profile', { method: 'POST', body: { pseudo: $('#ps').value, hero } }); show(); } catch (e) { toast(e.message); } });
+    app.querySelectorAll('[data-slot]').forEach((s) => s.addEventListener('change', async () => { try { await api('/api/me/equip', { method: 'POST', body: { slot: s.dataset.slot, item: s.value || null } }); show(); } catch (e) { toast(e.message); } }));
+    app.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', async () => { try { await api('/api/me/stats', { method: 'POST', body: { [b.dataset.st]: 1 } }); show(); } catch (e) { toast(e.message); } }));
+    $('#twl')?.addEventListener('click', twitchLogin);
+    $('#shc').addEventListener('click', () => { $('#rcv').innerHTML = `<code class="k" style="font-size:12px;word-break:break-all;letter-spacing:0">${esc(token)}</code>`; });
+    $('#del').addEventListener('click', async (e) => { e.preventDefault(); if (!confirm('Supprimer définitivement ton héros, son niveau et ses objets ?')) return; await api('/api/me', { method: 'DELETE' }); token = null; store.del('guilde_token'); ME = null; location.hash = '#combat'; show(); });
+  }
+
+  // ---------------- carnet de chasse ----------------
+  async function viewLog() {
+    const { log } = await api('/api/hunt-log');
+    app.innerHTML = `<div class="label" style="color:#e05a6d">Saison 1 · Les Monstres débarquent</div><h1 style="margin:6px 0 4px">Carnet de chasse</h1>
+      <p class="soft" style="margin:0 0 18px">Les faiblesses restent cachées jusqu'à ce que quelqu'un les découvre en combat. Son nom reste dans le carnet.</p>
+      <div class="cards3">${Object.entries(DATA.bosses).map(([k, b]) => {
+        const l = log[k] || { seen: 0, beaten: 0, found: {} };
+        const weak = b.phases.map((ph, i) => {
+          if (ph.weak === 'rotate') return '<span class="chip unk">Change toutes les 10 min</span>';
+          const f = l.found['p' + (i + 1)];
+          return (b.phases.length > 1 ? `<span class="muted">Phase ${i + 1} :</span> ` : '') + (f ? `<span class="chip ${f.el}">${EL[f.el]}</span> <span class="muted">par ${esc(f.by)}</span>` : '<span class="chip unk">???</span>');
+        }).join('<br>');
+        return `<div class="card bcard"><div class="pic"><img src="${bossImg(k)}" alt="${esc(b.name)}" loading="lazy"></div><div class="txt">
+          <div class="row"><span class="serif" style="font-size:20px">${esc(b.name)}</span>${b.final ? '<span class="chip" style="background:#c8283f;color:#fff">Boss final</span>' : ''}</div>
+          <div class="muted">${esc(b.title)}</div><div style="font-style:italic" class="soft">« ${esc(b.tagline)} »</div>
+          <div>Faiblesse : ${weak}</div><div class="muted">${l.seen ? `Vu ${l.seen} fois · vaincu ${l.beaten} fois` : 'Jamais vu pour l\'instant'}</div></div></div>`;
+      }).join('')}</div>`;
+  }
+
+  // ---------------- butin ----------------
+  async function viewLoot() {
+    const { feed } = await api('/api/feed');
+    const byBoss = {};
+    for (const [k, it] of Object.entries(DATA.items)) (byBoss[it.boss] = byBoss[it.boss] || []).push([k, it]);
+    const order = { C: 0, R: 1, E: 2, L: 3 };
+    app.innerHTML = `<h1 style="margin:0 0 4px">Le butin</h1><p class="soft" style="margin:0 0 18px">Par boss : 3 communs, 2 rares, 1 épique et son objet signature, garanti à ta 30ᵉ participation contre lui.</p>
+      <div class="card" style="padding:16px 18px;margin-bottom:18px"><div class="label">Derniers butins rares</div><ul class="feed" style="padding-left:18px;margin:10px 0 0">${feed.map((f) => { const d = DATA.items[f.item_key] || DATA.eclats[f.item_key]; const r = DATA.items[f.item_key]?.rarity || 'M'; return `<li><b>${esc(f.pseudo)}</b> a obtenu <span style="color:var(--${r});font-weight:700">${esc(d?.name)}</span> <span class="muted">sur ${esc(DATA.bosses[f.boss_kind]?.name)}</span></li>`; }).join('') || '<li class="muted">Rien encore : à toi de jouer.</li>'}</ul></div>
+      ${Object.entries(byBoss).map(([bk, list]) => `<div class="loot-row"><div class="lname serif" style="display:flex;align-items:center;font-size:16px">${esc(DATA.bosses[bk].name)}</div>${list.sort((a, b) => order[a[1].rarity] - order[b[1].rarity]).map(([k, it]) => `<div class="it" style="border-top-color:var(--${it.rarity})"><img class="ico" src="${itemImg(k)}" alt="" loading="lazy"><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span></div>`).join('')}</div>`).join('')}
+      <div class="card" style="padding:16px 18px;margin-top:8px"><div class="row"><span class="serif" style="font-size:20px">Le Gantelet des Mondes</span><span class="muted" style="font-size:12px">Mythiques · 0,25 % par boss battu (1 % sur Krakâlin) · un garanti toutes les 300 participations</span></div>
+        <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => `<div class="gem"><img src="${itemImg(k)}" alt=""><b style="color:${e.color}">${esc(e.name)}</b><span class="muted" style="font-size:11px">${esc(e.effect)}</span></div>`).join('')}</div></div>`;
+  }
+
+  // ---------------- classement ----------------
+  async function viewTop() {
+    const { players } = await api('/api/leaderboard');
+    app.innerHTML = `<h1 style="margin:0 0 14px">Classement des héros</h1><div class="card" style="padding:8px 18px"><ol class="top" style="font-size:15px">${players.map((p) => `<li style="padding:6px 0;border-bottom:1px solid var(--line)">${esc(p.pseudo)} <span>Niv ${p.level} · ${p.bosses_done} boss</span></li>`).join('') || '<li class="muted">Personne encore.</li>'}</ol></div>`;
+  }
+
+  show();
+})();
