@@ -345,7 +345,8 @@
       app.innerHTML = `<div class="card" style="padding:24px;display:flex;flex-direction:column;gap:14px;max-width:560px">
         <h2 style="margin:0">Crée ton héros</h2>
         <p class="soft" style="margin:0">Un Passe-Monde, garçon ou fille, qui grandit avec toi : un nouveau look tous les 50 niveaux.</p>
-        <input id="np" maxlength="24" placeholder="Ton pseudo">
+        <input id="np" maxlength="20" placeholder="Ton pseudo (3 à 20 caractères)">
+        <small class="muted" style="font-size:12px;margin-top:-6px">Choisis bien : ton pseudo est ensuite verrouillé 30 jours. Laisse vide pour en choisir un plus tard.</small>
         <div style="display:flex;gap:10px"><button class="btn" data-h="garcon">Garçon</button><button class="btn" data-h="fille">Fille</button></div>
         <span class="muted" style="font-size:13px">Pas besoin de compte pour jouer. Tu pourras sauvegarder ton héros plus tard, avec tout ce que tu auras gagné.</span>
         <hr style="border:0;border-top:1px solid var(--line);width:100%">
@@ -370,7 +371,12 @@
       const tn = DATA.tiers[m.tier][hero]; $('#tn').textContent = `Niveau ${m.level} · ${tn}`;
       try { await api('/api/me/profile', { method: 'POST', body: { hero } }); } catch (e) { hero = prev; toast(e.message); show(); }
     }));
-    $('#sv').addEventListener('click', async () => { try { await api('/api/me/profile', { method: 'POST', body: { pseudo: $('#ps').value } }); show(); } catch (e) { toast(e.message); } });
+    $('#sv')?.addEventListener('click', async () => {
+      const v = $('#ps').value.replace(/\s+/g, ' ').trim(); if (!v || v === m.pseudo) return;
+      const until = new Date(Date.now() + 30 * 86400000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+      if (!confirm(`Ton pseudo sera « ${v} ».\nTu ne pourras plus le changer avant le ${until}. Confirmer ?`)) return;
+      try { await api('/api/me/profile', { method: 'POST', body: { pseudo: v } }); await loadMe(); toast('Pseudo validé.'); show(); } catch (e) { toast(e.message); }
+    });
     app.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openPicker(b, m); }));
     app.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', async () => { try { await api('/api/me/stats', { method: 'POST', body: { [b.dataset.st]: Number(b.dataset.n) } }); show(); } catch (e) { toast(e.message); } }));
     $('#savenow')?.addEventListener('click', (e) => { e.stopPropagation(); window.scrollTo(0, 0); openAcct(true); });
@@ -403,8 +409,10 @@
           ${own && m.rested ? `<div style="font-size:12px;color:#8fd0ff;margin-top:4px">XP de repos : ${fmt(m.rested)} (tes gains sont doublés)</div>` : ''}</div>
         ${own ? `<div class="card acc" style="--acc:var(--foudre);padding:14px;display:flex;flex-direction:column;gap:10px">
           <div class="label">Personnaliser</div>
-          <input id="ps" maxlength="24" value="${esc(m.pseudo)}">
-          <div style="display:flex;gap:8px"><button class="btn small" data-h="garcon" ${m.hero === 'garcon' ? 'style="border-color:#ededed"' : ''}>Garçon</button><button class="btn small" data-h="fille" ${m.hero === 'fille' ? 'style="border-color:#ededed"' : ''}>Fille</button><button class="btn small" id="sv" style="margin-left:auto">Enregistrer</button></div>
+          <div style="display:flex;gap:8px"><button class="btn small" data-h="garcon" ${m.hero === 'garcon' ? 'style="border-color:#ededed"' : ''}>Garçon</button><button class="btn small" data-h="fille" ${m.hero === 'fille' ? 'style="border-color:#ededed"' : ''}>Fille</button></div>
+          ${m.pseudoLockedUntil ? `<div class="pseudo-lock"><span>🔒 Pseudo <b>${esc(m.pseudo)}</b></span><small class="muted">Prochain changement possible le ${dShort(m.pseudoLockedUntil)}.</small></div>`
+            : `<div style="display:flex;gap:8px"><input id="ps" maxlength="20" value="${esc(m.pseudo)}" style="flex:1;min-width:0" aria-label="Pseudo"><button class="btn small" id="sv">Valider</button></div>
+          <small class="muted" style="font-size:12px;line-height:1.4">Choisis bien : une fois validé, ton pseudo est verrouillé ${30} jours. 3 à 20 caractères, sans insulte ni pub.</small>`}
           <a class="muted" style="font-size:12px" href="#heros/${encodeURIComponent(m.id)}">Voir ma fiche comme les autres la voient</a>
         </div>` : '<a class="btn small" href="#classement" style="text-align:center;text-decoration:none">← Retour au classement</a>'}
       </div>`;
