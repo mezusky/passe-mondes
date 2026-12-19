@@ -12,5 +12,5 @@ window.GUILDE_CONFIG = {
   // ID client Google (console Google Cloud) pour « Se connecter avec Google ». Vide = bouton caché.
   GOOGLE_CLIENT_ID: '',
   // ID de l'application Discord (discord.com/developers) pour « Se connecter avec Discord ». Vide = bouton caché.
-  DISCORD_CLIENT_ID: '',
+  DISCORD_CLIENT_ID: '1583970164842561678',
 };
