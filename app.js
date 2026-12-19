@@ -143,8 +143,8 @@
         <div class="sup-row"><div class="sup-h"><span>Abonné Twitch</span>${S.twitch ? ok('actif') : ''}</div>
           <div class="muted" style="font-size:12px">${S.twitch ? 'Le bonus reste actif tant que tu es abonné, vérifié automatiquement.' : L.twitch ? 'Automatique : si tu es abonné, le bonus s\'active tout seul (vérifié toutes les 3 h).' : 'Relie ton Twitch (bouton Twitch plus haut) : si tu es abonné, le bonus s\'active tout seul.'}</div></div>
         <div class="sup-row"><div class="sup-h"><span>Don</span>${S.don ? ok(`jusqu'au ${dShort(S.don)}`) : ''}</div>
-          <div class="muted" style="font-size:12px">5 € = 30 jours de bonus (10 € = 60 jours…). Mets ton code dans le message du don :</div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code class="k" style="font-size:14px">${esc(m.donCode || '…')}</code><button class="btn small" id="dccopy" type="button">Copier</button>${m.tipUrl ? `<a class="btn small" href="${esc(m.tipUrl)}" target="_blank" rel="noopener" style="text-decoration:none">Faire un don</a>` : ''}</div></div>
+          <div class="muted" style="font-size:12px">5 € = 30 jours de bonus (10 € = 60 jours…). Dans le message du don, écris <b>MEZU</b> suivi de ton pseudo :</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code class="k" style="font-size:14px">MEZU ${esc(m.pseudo)}</code><button class="btn small" id="dccopy" type="button">Copier</button>${m.tipUrl ? `<a class="btn small" href="${esc(m.tipUrl)}" target="_blank" rel="noopener" style="text-decoration:none">Faire un don</a>` : ''}</div></div>
       </div>`;
   }
   function paintAcct() {
@@ -166,7 +166,9 @@
       pop.innerHTML = `<div class="serif" style="font-size:18px">Se connecter</div>
         <p class="soft" style="margin:0;font-size:13px">Tu as déjà un héros ? Retrouve-le. Sinon, pas besoin de compte : attaque un boss, ton héros est créé tout seul.</p>
         ${authBlock(null, false)}
-        <hr><div style="display:flex;gap:8px"><input id="rc" placeholder="Ou ton code de récupération" style="flex:1;min-width:0"><button class="btn small" id="rcb">Récupérer</button></div><div id="rcerr"></div>`;
+        <hr><div class="label" style="color:var(--muted)">J'ai un code de récupération</div>
+        <p class="muted" style="margin:0;font-size:12px">Le code affiché dans « Mon compte » sur ton autre appareil : il suffit à retrouver ton héros, sans aucun compte.</p>
+        <div style="display:flex;gap:8px"><input id="rc" placeholder="Colle ton code ici" style="flex:1;min-width:0"><button class="btn small" id="rcb">Récupérer</button></div><div id="rcerr"></div>`;
       mountAuth(false);
       $('#rcb').addEventListener('click', async () => { const old = token; token = $('#rc').value.trim(); store.set('guilde_token', token); if (await loadMe()) { openAcct(false); show(); } else { token = old; old ? store.set('guilde_token', old) : store.del('guilde_token'); $('#rcerr').innerHTML = '<div class="msg err">Code inconnu.</div>'; } });
       return;
@@ -186,7 +188,7 @@
       <div class="muted" style="font-size:12px"><a href="vie-privee.html">Données et vie privée</a> · <a href="#" id="del">Supprimer mon héros</a></div>`;
     mountAuth(true);
     $('#gofiche').addEventListener('click', () => openAcct(false));
-    $('#dccopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(m.donCode || ''); toast('Code copié : colle-le dans le message de ton don.'); } catch { toast(m.donCode || ''); } });
+    $('#dccopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText('MEZU ' + m.pseudo); toast('Copié : colle-le dans le message de ton don.'); } catch { toast('MEZU ' + m.pseudo); } });
     $('#mcb')?.addEventListener('click', async () => { try { const r = await api('/api/me/member-code', { method: 'POST', body: { code: $('#mcode').value } }); toast(r.message); await loadMe(); renderAcct(); show(); } catch (e) { toast(e.message); } });
     $('#shc').addEventListener('click', () => { $('#rcv').innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:4px">Garde-le pour toi : il donne accès à ton héros.</div><code class="k" style="font-size:12px;word-break:break-all;letter-spacing:0">${esc(token)}</code>`; });
     $('#logout').addEventListener('click', () => {
@@ -216,12 +218,24 @@
       else if (tab === 'butin') await viewLoot();
       else if (tab === 'classement') await viewTop();
       else await viewFight();
+      paintVidStrip(!heroId && ['fiche', 'carnet', 'butin', 'classement'].includes(tab));
     } catch (e) {
       app.innerHTML = `<div class="msg err">Impossible de joindre le serveur du jeu (${esc(e.message)}). Réessaie dans un instant.</div>`;
     }
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', show);
+  // petit bandeau « dernière vidéo » en bas des autres onglets (la grande carte est sur Boss du moment)
+  let LATEST = null;
+  async function paintVidStrip(on) {
+    let el = $('#vidstrip');
+    if (!on) { el?.remove(); return; }
+    try { if (!LATEST) LATEST = (await api('/api/boss')).latestVideo || false; } catch { LATEST = false; }
+    if (!LATEST) return;
+    if (!el) { el = document.createElement('div'); el.id = 'vidstrip'; app.after(el); }
+    const v = LATEST;
+    el.innerHTML = `<a class="vstrip" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg" alt="" loading="lazy"><span><small>Dernière vidéo</small><b>${esc(v.title)}</b></span><em>Regarder ▸</em></a>`;
+  }
 
   // ---------------- combat ----------------
   async function viewFight() {
@@ -379,6 +393,7 @@
     });
     app.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openPicker(b, m); }));
     app.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', async () => { try { await api('/api/me/stats', { method: 'POST', body: { [b.dataset.st]: Number(b.dataset.n) } }); show(); } catch (e) { toast(e.message); } }));
+    $('#copyrc')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(token); toast('Code de récupération copié : garde-le en lieu sûr, il donne accès à ton héros.'); } catch { openAcct(true); } });
     $('#savenow')?.addEventListener('click', (e) => { e.stopPropagation(); window.scrollTo(0, 0); openAcct(true); });
   }
 
@@ -420,7 +435,7 @@
         <div class="feats">${[['Boss vaincus', fmt(m.bossesDone)], ['Combats', fmt(m.fights)], ['Attaques', fmt(m.attacks)], ['Dégâts totaux', fmt(m.totalDamage)], ['Meilleur combat', fmt(m.bestDamage)], ['Passe-Monde depuis', new Date(m.since).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })]].map(([n, v]) => `<div><span class="muted">${n}</span><b>${v}</b></div>`).join('')}</div></div>`;
     const right = `
       <div style="display:flex;flex-direction:column;gap:16px">
-        ${own && !isSaved(m) ? '<div class="save-warn"><span>⚠ Ton héros n\'est enregistré que sur cet appareil.</span><button class="btn small" id="savenow">Le sauvegarder</button></div>' : ''}
+        ${own && !isSaved(m) ? '<div class="save-warn"><span>⚠ Ton héros n\'est enregistré que sur cet appareil.<small>Sauvegarde-le, ou note ton code de récupération.</small></span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="savenow">Le sauvegarder</button><button class="btn small" id="copyrc">Copier mon code</button></span></div>' : ''}
         ${exploits}
         <div class="card acc" style="--acc:var(--L);padding:16px 18px"><div class="row"><div class="label">Équipement</div><div class="muted" style="font-size:12px">${esc(bonusTxt(m.bonus))}</div></div>
           <div class="grid-slots" style="margin-top:12px">${DATA.slots.map(slot).join('')}</div></div>
