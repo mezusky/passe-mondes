@@ -59,6 +59,16 @@
   </div>
 
   <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+    <div class="label" style="color:#ff8a5c">Pseudos · modération</div>
+    <span class="soft" style="font-size:14px">Les insultes, grossièretés, propos haineux, liens et noms réservés (Mezusky, admin, modo…) sont refusés automatiquement. Un pseudo est verrouillé 30 jours après chaque changement.</span>
+    <div class="row-btn"><input id="nmwho" placeholder="Pseudo à réinitialiser" style="flex:1"><button class="btn small" id="nmreset">Réinitialiser</button></div>
+    <span class="muted" style="font-size:12px">Le joueur devient « Aventurier 1234 » et peut choisir un nouveau pseudo tout de suite.</span>
+    <label class="soft" style="font-size:14px" for="nmwords">Mots interdits en plus (séparés par des virgules)</label>
+    <textarea id="nmwords" rows="2" style="width:100%;font:inherit;background:#141416;color:inherit;border:1px solid #2a2a2e;border-radius:10px;padding:8px"></textarea>
+    <div><button class="btn small" id="nmsave">Enregistrer la liste</button></div>
+  </div>
+
+  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
     <div class="row"><div class="label" style="color:#b58cff">Soutiens · abonnés Twitch et dons</div><button class="btn small" id="supsync">Vérifier maintenant</button></div>
     <div id="supinfo" class="soft" style="font-size:14px">Entre ta clé admin pour voir l'état.</div>
     <div id="suplist" class="soft" style="font-size:14px"></div>
@@ -207,6 +217,10 @@ async function loadSupport() {
   document.querySelectorAll('[data-ign]').forEach((b) => b.onclick = async () => { const r = await call('/api/admin/support/assign', 'POST', { id: b.dataset.ign, action: 'ignore' }); if (r) { status(r.message, true); loadSupport(); } });
 }
 $('#key').addEventListener('change', loadSupport); loadSupport();
+async function loadNames() { if (!$('#key').value) return; const j = await call('/api/admin/names', 'GET'); if (j) $('#nmwords').value = (j.words || []).join(', '); }
+$('#key').addEventListener('change', loadNames); loadNames();
+$('#nmsave').onclick = async () => { const r = await call('/api/admin/names', 'POST', { words: $('#nmwords').value }); if (r) { status(r.message, true); loadNames(); } };
+$('#nmreset').onclick = async () => { const who = $('#nmwho').value.trim(); if (!who) return; const r = await call('/api/admin/names/reset', 'POST', { who }); if (r) { status(r.message, true); $('#nmwho').value = ''; } };
 $('#supsync').onclick = async () => { const r = await call('/api/admin/support/sync', 'POST', {}); if (r) { status(r.message, true); loadSupport(); loadCode(); } };
 $('#mcsave').onclick = async () => { const j = await call('/api/admin/member-code', 'POST', { code: $('#mcnew').value }); if (j) { status(j.message, true); loadCode(); } };
 $('#spec').onclick = async () => { if (!confirm('Lancer un boss spécial ?')) return; const j = await call('/api/admin/special', 'POST', {}); if (j) status(j.message, true); };
