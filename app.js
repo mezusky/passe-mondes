@@ -31,6 +31,8 @@
   const itemImg = (key) => `img/objets/${key}.webp`;
   const GHOST = { tete: 'bol_melon', cou: 'torchon_noue', bijou: 'bague_glacon', arme: 'cuillere_bois', relique: 'pelote_laine' };
   const heroImg = (hero, tier) => `img/heros/${hero}-${tier + 1}.webp`;
+  const AV_POS = {"garcon-1": "43.3% 0.0%", "garcon-2": "45.6% 0.0%", "garcon-3": "45.6% 0.0%", "garcon-4": "45.6% 0.0%", "fille-1": "43.3% 0.0%", "fille-2": "43.3% 0.0%", "fille-3": "45.6% 0.0%", "fille-4": "43.3% 0.6%"};
+  const avBg = (hero, tier) => `background:#222 url(${heroImg(hero, tier)}) ${AV_POS[`${hero}-${tier + 1}`] || '50% 0'} / 336.8% auto no-repeat`;
   const RORD = { L: 0, E: 1, R: 2, C: 3 };
   const RNAME = { C: 'Commun', R: 'Rare', E: 'Épique', L: 'Légendaire', M: 'Mythique' };
   const RPLUR = { L: 'légendaire', E: 'épique', R: 'rare', C: 'commun' };
@@ -130,7 +132,7 @@
     const b = $('#acct'); if (!b) return;
     if (!ME) { b.className = 'acct guest'; b.innerHTML = '<span>Se connecter</span>'; return; }
     b.className = 'acct';
-    b.innerHTML = `<span class="av-s" style="background-image:url(${heroImg(ME.hero, ME.tier)})"><span class="dot ${isSaved(ME) ? '' : 'warn'}"></span></span><span class="nm">${esc(ME.pseudo)}<small>Niv ${ME.level} · ${isSaved(ME) ? 'sauvegardé' : 'non sauvegardé'}</small></span>`;
+    b.innerHTML = `<span class="av-s" style="${avBg(ME.hero, ME.tier)}"><span class="dot ${isSaved(ME) ? '' : 'warn'}"></span></span><span class="nm">${esc(ME.pseudo)}<small>Niv ${ME.level} · ${isSaved(ME) ? 'sauvegardé' : 'non sauvegardé'}</small></span>`;
     b.title = isSaved(ME) ? 'Mon compte' : 'Mon compte : héros pas encore sauvegardé';
   }
   function openAcct(force) {
@@ -150,7 +152,7 @@
       return;
     }
     const m = ME; const L = m.linked;
-    pop.innerHTML = `<div style="display:flex;gap:12px;align-items:center"><span class="av-s" style="width:46px;height:46px;border-radius:50%;background:#222 center 12%/220% no-repeat url(${heroImg(m.hero, m.tier)});flex:none"></span>
+    pop.innerHTML = `<div style="display:flex;gap:12px;align-items:center"><span class="av-s" style="${avBg(m.hero, m.tier)};width:46px;height:46px"></span>
         <div style="flex:1;min-width:0"><div class="serif" style="font-size:18px;overflow:hidden;text-overflow:ellipsis">${esc(m.pseudo)}</div><div class="muted" style="font-size:13px">Niveau ${m.level} · ${esc(m.tierName)}</div></div>
         <a class="btn small" href="#fiche" id="gofiche" style="text-decoration:none">Ma fiche</a></div>
       <div class="label" style="color:var(--givre)">Sauvegarde</div>
