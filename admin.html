@@ -59,6 +59,13 @@
   </div>
 
   <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+    <div class="row"><div class="label" style="color:#b58cff">Soutiens · abonnés Twitch et dons</div><button class="btn small" id="supsync">Vérifier maintenant</button></div>
+    <div id="supinfo" class="soft" style="font-size:14px">Entre ta clé admin pour voir l'état.</div>
+    <div id="suplist" class="soft" style="font-size:14px"></div>
+    <span class="muted" style="font-size:12px">Abonnés Twitch : vérifiés toutes les 3 h, le bonus s'active tout seul pour ceux qui ont relié leur Twitch (et reste 3 jours après la fin de l'abonnement). Dons : lus toutes les heures sur StreamElements ; 5 € = 30 jours de bonus pour le joueur dont le code (PM-XXXXX) est dans le message. Un don sans code apparaît ici : tu peux l'attribuer avec le code ou le pseudo du joueur.</span>
+  </div>
+
+  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
     <div class="label" style="color:#b58cff">Membres YouTube · code du mois</div>
     <div id="mcinfo" class="soft" style="font-size:14px">Entre ta clé admin pour voir le code en cours.</div>
     <div class="row-btn"><input id="mcnew" placeholder="Nouveau code (ex. TRESOR-JANV)" style="flex:1;text-transform:uppercase"><button class="btn small" id="mcsave">Enregistrer</button></div>
@@ -181,6 +188,26 @@ async function loadCode() {
   $('#mcinfo').innerHTML = (j.code ? `Code en cours : <b>${esc(j.code.code)}</b>, valable jusqu'au ${new Date(j.code.until).toLocaleDateString('fr-FR')}` : 'Aucun code en cours.') + ` · ${j.supporters} soutien${j.supporters > 1 ? 's' : ''} actif${j.supporters > 1 ? 's' : ''}`;
 }
 $('#key').addEventListener('change', loadCode); loadCode();
+async function loadSupport() {
+  if (!$('#key').value) return;
+  const j = await call('/api/admin/support', 'GET'); if (!j) return;
+  const d = (t) => t ? new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  const tw = j.twitch, se = j.se, c = j.counts || {};
+  const twLine = !tw.secret ? '<span style="color:#f5a524">Twitch : il manque le secret client (TWITCH_CLIENT_SECRET) dans Cloudflare.</span>'
+    : !tw.linked ? 'Twitch : pas encore relié. <button class="btn small" id="twgo">Relier ma chaîne Twitch</button>'
+    : tw.error ? `<span style="color:#f5a524">Twitch (${esc(tw.login)}) : ${esc(tw.error)}</span> <button class="btn small" id="twgo">Relier à nouveau</button>`
+    : `✓ Twitch relié (${esc(tw.login)})${tw.sync ? ` · ${tw.sync.subs} abonné(s), ${tw.sync.matched} joueur(s) avec le bonus · vérifié le ${d(tw.sync.at)}` : ''}${tw.sync && tw.sync.error ? ` · <span style="color:#f5a524">${esc(tw.sync.error)}</span>` : ''}`;
+  const seLine = !se.key ? '<span style="color:#f5a524">Dons : il manque la clé StreamElements (SE_JWT) dans Cloudflare.</span>'
+    : se.poll && se.poll.error ? `<span style="color:#f5a524">Dons : ${esc(se.poll.error)}</span>`
+    : `✓ Dons StreamElements reliés${se.poll && se.poll.username ? ` (${esc(se.poll.username)})` : ''}${se.poll ? ` · lus le ${d(se.poll.at)}` : ''}`;
+  $('#supinfo').innerHTML = `<div>${twLine}</div><div>${seLine}</div><div class="muted" style="font-size:12px;margin-top:4px">${c.total || 0} soutien(s) actif(s) : ${c.youtube || 0} membre(s) YouTube · ${c.twitch || 0} abonné(s) Twitch · ${c.don || 0} donateur(s)</div>`;
+  $('#suplist').innerHTML = j.open.length ? `<b>${j.open.length} don(s) sans code à attribuer</b>` + j.open.map((t) => `<div style="border-top:1px solid #2a2a2e;padding:8px 0;display:flex;flex-direction:column;gap:6px"><div>${esc(t.name || 'Anonyme')} · <b>${t.amount} ${esc(t.currency)}</b> · ${d(t.created_at)}${t.message ? `<div class="muted" style="font-size:12px">« ${esc(t.message)} »</div>` : ''}</div><div class="row-btn"><input data-who="${esc(t.id)}" placeholder="Code PM-XXXXX ou pseudo du joueur" style="flex:1"><button class="btn small" data-give="${esc(t.id)}">Donner le bonus</button><button class="btn small" data-ign="${esc(t.id)}">Ignorer</button></div></div>`).join('') : '';
+  $('#twgo')?.addEventListener('click', async () => { const r = await call('/api/admin/support/twitch', 'POST', {}); if (r) { window.open(r.url, '_blank', 'noopener'); status('Autorise sur la page Twitch qui vient de s\'ouvrir, puis clique sur « Vérifier maintenant ».', true); } });
+  document.querySelectorAll('[data-give]').forEach((b) => b.onclick = async () => { const who = document.querySelector(`[data-who="${b.dataset.give}"]`).value; const r = await call('/api/admin/support/assign', 'POST', { id: b.dataset.give, who }); if (r) { status(r.message, true); loadSupport(); } });
+  document.querySelectorAll('[data-ign]').forEach((b) => b.onclick = async () => { const r = await call('/api/admin/support/assign', 'POST', { id: b.dataset.ign, action: 'ignore' }); if (r) { status(r.message, true); loadSupport(); } });
+}
+$('#key').addEventListener('change', loadSupport); loadSupport();
+$('#supsync').onclick = async () => { const r = await call('/api/admin/support/sync', 'POST', {}); if (r) { status(r.message, true); loadSupport(); loadCode(); } };
 $('#mcsave').onclick = async () => { const j = await call('/api/admin/member-code', 'POST', { code: $('#mcnew').value }); if (j) { status(j.message, true); loadCode(); } };
 $('#spec').onclick = async () => { if (!confirm('Lancer un boss spécial ?')) return; const j = await call('/api/admin/special', 'POST', {}); if (j) status(j.message, true); };
 $('#endDead').onclick = async () => { if (!confirm('Déclarer le boss vaincu et distribuer le butin ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'dead' }); if (j) status(`Boss vaincu : ${j.rewarded} joueur(s) récompensé(s).`, true); };
