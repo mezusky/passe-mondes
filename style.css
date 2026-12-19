@@ -45,6 +45,8 @@ nav.tabs a.on { color: var(--text); border-bottom-color: var(--text); }
 .vstrip b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vstrip em { font-style: normal; font-size: 13px; color: var(--muted); flex: none; }
 @media (max-width: 700px) { .vstrip em { display: none; } #vidstrip { padding: 0 12px; margin-bottom: 84px; } }
+.ps-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pseudo-lock[hidden], #psform[hidden] { display: none; }
 .pseudo-lock { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-size: 14px; }
 .sup-pill { display: inline-block; font-size: 12px; font-weight: 700; color: #d8c2ff; background: rgba(181,140,255,.14); border: 1px solid rgba(181,140,255,.35); border-radius: 999px; padding: 3px 10px; }
 .acct.sup { border-color: rgba(181,140,255,.55); }
