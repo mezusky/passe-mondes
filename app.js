@@ -57,7 +57,7 @@
   async function loadMe() {
     if (!token) { ME = null; return null; }
     try { ME = (await api('/api/me')).me; } catch (e) { if (e.status === 401) { token = null; store.del('guilde_token'); } ME = null; }
-    $('#who').textContent = ME ? `${ME.pseudo} · Niv ${ME.level}` : '';
+    paintAcct();
     return ME;
   }
   async function ensurePlayer() {
@@ -65,7 +65,7 @@
     const pseudo = 'Aventurier ' + Math.floor(1000 + Math.random() * 9000);
     const r = await api('/api/player', { method: 'POST', body: { pseudo, hero: 'garcon' } });
     token = r.token; store.set('guilde_token', token); ME = r.me; justCreated = true;
-    $('#who').textContent = `${ME.pseudo} · Niv ${ME.level}`;
+    paintAcct();
     return ME;
   }
   let justCreated = false;
@@ -79,7 +79,7 @@
   // ---- sauvegarde du héros : Google, Discord, Twitch ou identifiant + mot de passe (au choix, rétroactif) ----
   const PRIVACY_NOTE = '<p class="muted" style="margin:0;font-size:12px;line-height:1.5">🔒 On ne garde que ce qui sert à retrouver ton héros : un numéro d\'identifiant du service choisi (ni ton e-mail, ni ton nom, ni tes contacts), ou ton identifiant et ton mot de passe chiffré. Rien n\'est revendu ni partagé. <a href="vie-privee.html">En savoir plus</a></p>';
   async function finishLogin(path, body) {
-    const r = await api(path, { method: 'POST', body }); token = r.token; store.set('guilde_token', token); await loadMe(); show();
+    const r = await api(path, { method: 'POST', body }); token = r.token; store.set('guilde_token', token); await loadMe(); openAcct(false); show(); toast('Héros sauvegardé et connecté.');
   }
   function discordLogin() {
     const st = Math.random().toString(36).slice(2); store.set('guilde_dc_state', st);
@@ -124,6 +124,60 @@
     }
   }
 
+  // ---- compte, en haut à droite : connexion, sauvegarde, code, soutien, déconnexion ----
+  const isSaved = (m) => !!(m && m.linked && (m.linked.google || m.linked.discord || m.linked.twitch || m.linked.login));
+  function paintAcct() {
+    const b = $('#acct'); if (!b) return;
+    if (!ME) { b.className = 'acct guest'; b.innerHTML = '<span>Se connecter</span>'; return; }
+    b.className = 'acct';
+    b.innerHTML = `<span class="av-s" style="background-image:url(${heroImg(ME.hero, ME.tier)})"><span class="dot ${isSaved(ME) ? '' : 'warn'}"></span></span><span class="nm">${esc(ME.pseudo)}<small>Niv ${ME.level} · ${isSaved(ME) ? 'sauvegardé' : 'non sauvegardé'}</small></span>`;
+    b.title = isSaved(ME) ? 'Mon compte' : 'Mon compte : héros pas encore sauvegardé';
+  }
+  function openAcct(force) {
+    const pop = $('#acctpop'); const open = force ?? pop.hidden;
+    pop.hidden = !open; $('#acct').setAttribute('aria-expanded', String(open));
+    if (open) renderAcct();
+  }
+  function renderAcct() {
+    const pop = $('#acctpop');
+    if (!ME) {
+      pop.innerHTML = `<div class="serif" style="font-size:18px">Se connecter</div>
+        <p class="soft" style="margin:0;font-size:13px">Tu as déjà un héros ? Retrouve-le. Sinon, pas besoin de compte : attaque un boss, ton héros est créé tout seul.</p>
+        ${authBlock(null, false)}
+        <hr><div style="display:flex;gap:8px"><input id="rc" placeholder="Ou ton code de récupération" style="flex:1;min-width:0"><button class="btn small" id="rcb">Récupérer</button></div><div id="rcerr"></div>`;
+      mountAuth(false);
+      $('#rcb').addEventListener('click', async () => { const old = token; token = $('#rc').value.trim(); store.set('guilde_token', token); if (await loadMe()) { openAcct(false); show(); } else { token = old; old ? store.set('guilde_token', old) : store.del('guilde_token'); $('#rcerr').innerHTML = '<div class="msg err">Code inconnu.</div>'; } });
+      return;
+    }
+    const m = ME; const L = m.linked;
+    pop.innerHTML = `<div style="display:flex;gap:12px;align-items:center"><span class="av-s" style="width:46px;height:46px;border-radius:50%;background:#222 center 12%/220% no-repeat url(${heroImg(m.hero, m.tier)});flex:none"></span>
+        <div style="flex:1;min-width:0"><div class="serif" style="font-size:18px;overflow:hidden;text-overflow:ellipsis">${esc(m.pseudo)}</div><div class="muted" style="font-size:13px">Niveau ${m.level} · ${esc(m.tierName)}</div></div>
+        <a class="btn small" href="#fiche" id="gofiche" style="text-decoration:none">Ma fiche</a></div>
+      <div class="label" style="color:var(--givre)">Sauvegarde</div>
+      <p class="soft" style="margin:0;font-size:13px">${isSaved(m) ? '✓ Ton héros est sauvegardé : connecte-toi de la même façon sur n\'importe quel appareil, téléphone compris.' : '⚠ Ton héros n\'est enregistré que sur cet appareil. Sauvegarde-le en un clic : tout ce que tu as gagné est gardé.'}</p>
+      ${authBlock(m, true)}
+      ${L.twitch ? '<p class="muted" style="margin:0;font-size:12px">Twitch relié : tes <b>!feu</b>, <b>!givre</b>, <b>!foudre</b> en live comptent pour ce héros.</p>' : ''}
+      <hr>
+      <div class="label" style="color:#b58cff">Soutien</div>
+      ${m.supporterUntil ? `<p class="soft" style="margin:0;font-size:13px">♥ +25 % d'XP et badge Soutien jusqu'au ${new Date(m.supporterUntil).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.</p>` : '<p class="muted" style="margin:0;font-size:12px">Membre de la chaîne YouTube ? Code du mois (post réservé aux membres) : +25 % d\'XP et badge pendant 30 jours.</p>'}
+      <div style="display:flex;gap:8px"><input id="mcode" placeholder="Code du mois" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn small" id="mcb">Valider</button></div>
+      <hr>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="shc">Code de récupération</button><button class="btn small" id="logout">Se déconnecter</button></div><div id="rcv"></div>
+      <div class="muted" style="font-size:12px"><a href="vie-privee.html">Données et vie privée</a> · <a href="#" id="del">Supprimer mon héros</a></div>`;
+    mountAuth(true);
+    $('#gofiche').addEventListener('click', () => openAcct(false));
+    $('#mcb').addEventListener('click', async () => { try { const r = await api('/api/me/member-code', { method: 'POST', body: { code: $('#mcode').value } }); toast(r.message); await loadMe(); renderAcct(); } catch (e) { toast(e.message); } });
+    $('#shc').addEventListener('click', () => { $('#rcv').innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:4px">Garde-le pour toi : il donne accès à ton héros.</div><code class="k" style="font-size:12px;word-break:break-all;letter-spacing:0">${esc(token)}</code>`; });
+    $('#logout').addEventListener('click', () => {
+      if (!isSaved(m) && !confirm('Ton héros n\'est pas sauvegardé : sans ton code de récupération, tu ne pourras plus le retrouver. Te déconnecter quand même ?')) return;
+      token = null; store.del('guilde_token'); ME = null; openAcct(false); paintAcct(); show();
+    });
+    $('#del').addEventListener('click', async (e) => { e.preventDefault(); if (!confirm('Supprimer définitivement ton héros, son niveau et ses objets ?')) return; await api('/api/me', { method: 'DELETE' }); token = null; store.del('guilde_token'); ME = null; openAcct(false); location.hash = '#combat'; show(); });
+  }
+  $('#acct').addEventListener('click', (e) => { e.stopPropagation(); openAcct(); });
+  document.addEventListener('click', (e) => { const pop = $('#acctpop'); if (!pop.hidden && !e.target.closest('.acct-wrap')) openAcct(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#acctpop').hidden) openAcct(false); });
+
   // ---------------- onglets ----------------
   let stopTab = null;
   async function show() {
@@ -154,7 +208,7 @@
     let queue = []; let sending = false; let lastClick = 0;
     const render = () => {
       const b = state.boss;
-      if (!b) { app.innerHTML = `<div class="card" style="padding:28px"><h2 style="margin:0 0 8px">Aucun boss pour l'instant</h2><p class="soft">Un nouveau boss arrive avec chaque nouvelle vidéo de la chaîne. Reviens bientôt !</p></div>`; return; }
+      if (!b) { app.innerHTML = `<div class="card" style="padding:28px"><h2 style="margin:0 0 8px">Aucun boss pour l'instant</h2><p class="soft">Un nouveau boss arrive avec chaque nouvelle vidéo de la chaîne. Reviens bientôt !</p>${state.latestVideo ? `<a class="vid" href="https://www.youtube.com/watch?v=${encodeURIComponent(state.latestVideo.id)}" target="_blank" rel="noopener" style="max-width:360px;margin-top:14px"><img src="https://i.ytimg.com/vi/${encodeURIComponent(state.latestVideo.id)}/mqdefault.jpg" alt=""><b>${esc(state.latestVideo.title)}</b></a>` : ''}</div>`; return; }
       const alive = b.status === 'active';
       const pct = Math.max(0, (b.hp / b.hpMax) * 100);
       const weak = b.noWeak ? '<span class="chip unk">Aucune</span> <span class="muted">tous les éléments se valent</span>' : b.weakness ? `<span class="chip ${b.weakness.el}">${EL[b.weakness.el]}</span> <span class="muted">${b.weakness.viaEsprit ? 'vue grâce à ton Éclat de l\'Esprit' : 'découverte par ' + esc(b.weakness.by)}</span>` : '<span class="chip unk">???</span> <span class="muted">à découvrir : essaie les trois éléments</span>';
@@ -188,6 +242,9 @@
         <aside class="side">
           <div class="card"><div class="label" style="color:var(--L)">Top des dégâts</div>
             <ol class="top">${(b.top || []).map((p) => `<li>${esc(p.pseudo)} <span>${fmt(p.damage)}</span></li>`).join('') || '<li class="muted">Personne encore. Sois le premier !</li>'}</ol></div>
+          ${state.latestVideo ? `<div class="card"><div class="label" style="color:#ff4d5e">Dernière vidéo</div>
+            <a class="vid" href="https://www.youtube.com/watch?v=${encodeURIComponent(state.latestVideo.id)}" target="_blank" rel="noopener" style="margin-top:10px"><img src="https://i.ytimg.com/vi/${encodeURIComponent(state.latestVideo.id)}/mqdefault.jpg" alt="" loading="lazy"><b>${esc(state.latestVideo.title)}</b></a>
+            <div style="display:flex;gap:8px;margin-top:10px">${CFG.YOUTUBE_URL ? `<a class="btn small" href="${esc(CFG.YOUTUBE_URL)}" target="_blank" rel="noopener" style="text-decoration:none">YouTube</a>` : ''}${CFG.TWITCH_URL ? `<a class="btn small" href="${esc(CFG.TWITCH_URL)}" target="_blank" rel="noopener" style="text-decoration:none">Twitch</a>` : ''}</div></div>` : ''}
           <div class="card"><div class="label" style="color:var(--givre)">Comment ça marche</div>
             <p class="soft" style="font-size:13px;line-height:1.5;margin:8px 0 0">Choisis un élément et tape. La bonne faiblesse fait <b>×3</b>. Maintiens le bouton pour enchaîner (une attaque par seconde), ${DATA.rules.attackCap} attaques par boss. Le boss grossit à chaque nouveau joueur : c'est un combat de toute la communauté. Quand il tombe, chacun gagne de l'XP et un tirage de butin (dès ${DATA.rules.minAttacksForLoot} attaques). S'il s'enfuit, tu gardes ton XP et il revient blessé la fois suivante.</p>
             <p class="soft" style="font-size:13px;line-height:1.5;margin:8px 0 0">Sur le live Twitch, des boss surgissent aussi : tape <b>!feu</b>, <b>!givre</b> ou <b>!foudre</b> dans le chat.</p></div>
@@ -271,16 +328,13 @@
         <div style="display:flex;gap:10px"><button class="btn" data-h="garcon">Garçon</button><button class="btn" data-h="fille">Fille</button></div>
         <span class="muted" style="font-size:13px">Pas besoin de compte pour jouer. Tu pourras sauvegarder ton héros plus tard, avec tout ce que tu auras gagné.</span>
         <hr style="border:0;border-top:1px solid var(--line);width:100%">
-        <div class="label" style="color:var(--givre)">Tu as déjà un héros ? Retrouve-le</div>
-        ${authBlock(null, false)}
-        <div style="display:flex;gap:10px"><input id="rc" placeholder="Ou ton code de récupération" style="flex:1"><button class="btn" id="rcb">Récupérer</button></div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="soft" style="font-size:14px">Tu as déjà un héros ?</span><button class="btn" id="opencx">Se connecter</button></div>
         <div id="err"></div></div>`;
       app.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', async () => {
         try { const r = await api('/api/player', { method: 'POST', body: { pseudo: $('#np').value, hero: b.dataset.h } }); token = r.token; store.set('guilde_token', token); show(); }
         catch (e) { $('#err').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
       }));
-      mountAuth(false);
-      $('#rcb').addEventListener('click', async () => { token = $('#rc').value.trim(); store.set('guilde_token', token); if (await loadMe()) show(); else $('#err').innerHTML = '<div class="msg err">Code inconnu.</div>'; });
+      $('#opencx').addEventListener('click', (e) => { e.stopPropagation(); openAcct(true); });
       return;
     }
     const m = ME;
@@ -298,11 +352,7 @@
     $('#sv').addEventListener('click', async () => { try { await api('/api/me/profile', { method: 'POST', body: { pseudo: $('#ps').value } }); show(); } catch (e) { toast(e.message); } });
     app.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openPicker(b, m); }));
     app.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', async () => { try { await api('/api/me/stats', { method: 'POST', body: { [b.dataset.st]: Number(b.dataset.n) } }); show(); } catch (e) { toast(e.message); } }));
-    $('#twl')?.addEventListener('click', twitchLogin);
-    mountAuth(true);
-    $('#mcb').addEventListener('click', async () => { try { const r = await api('/api/me/member-code', { method: 'POST', body: { code: $('#mcode').value } }); toast(r.message); show(); } catch (e) { toast(e.message); } });
-    $('#shc').addEventListener('click', () => { $('#rcv').innerHTML = `<code class="k" style="font-size:12px;word-break:break-all;letter-spacing:0">${esc(token)}</code>`; });
-    $('#del').addEventListener('click', async (e) => { e.preventDefault(); if (!confirm('Supprimer définitivement ton héros, son niveau et ses objets ?')) return; await api('/api/me', { method: 'DELETE' }); token = null; store.del('guilde_token'); ME = null; location.hash = '#combat'; show(); });
+    $('#savenow')?.addEventListener('click', (e) => { e.stopPropagation(); window.scrollTo(0, 0); openAcct(true); });
   }
 
   // Une fiche, la sienne (own : modifiable) ou celle d'un autre héros (lecture seule, avec ses exploits)
@@ -341,6 +391,7 @@
         <div class="feats">${[['Boss vaincus', fmt(m.bossesDone)], ['Combats', fmt(m.fights)], ['Attaques', fmt(m.attacks)], ['Dégâts totaux', fmt(m.totalDamage)], ['Meilleur combat', fmt(m.bestDamage)], ['Passe-Monde depuis', new Date(m.since).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })]].map(([n, v]) => `<div><span class="muted">${n}</span><b>${v}</b></div>`).join('')}</div></div>`;
     const right = `
       <div style="display:flex;flex-direction:column;gap:16px">
+        ${own && !isSaved(m) ? '<div class="save-warn"><span>⚠ Ton héros n\'est enregistré que sur cet appareil.</span><button class="btn small" id="savenow">Le sauvegarder</button></div>' : ''}
         ${exploits}
         <div class="card acc" style="--acc:var(--L);padding:16px 18px"><div class="row"><div class="label">Équipement</div><div class="muted" style="font-size:12px">${esc(bonusTxt(m.bonus))}</div></div>
           <div class="grid-slots" style="margin-top:12px">${DATA.slots.map(slot).join('')}</div></div>
@@ -351,23 +402,6 @@
           <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => { const on = m.eclats.includes(k); return `<div class="gem ${on ? '' : 'off'}" ${tipA(eclatTip(k, on))}><img src="${itemImg(k)}" alt=""><span style="color:${on ? e.color : 'var(--muted)'};font-weight:700">${on ? esc(e.name) : '???'}</span></div>`; }).join('')}</div></div>
         <div class="card acc" style="--acc:var(--R);padding:16px 18px"><div class="row"><div class="label">${own ? 'Ma collection' : 'Collection'} · ${m.items.length} objet${m.items.length > 1 ? 's' : ''}</div><div style="font-size:12px">${counts.map(([r, n]) => `<span style="color:var(--${r})">${n} ${RPLUR[r]}${n > 1 ? 's' : ''}</span>`).join(' <span class="muted">·</span> ')}</div></div>
           <div class="inv" style="margin-top:12px">${byRarity(m.items).map((k) => { const it = DATA.items[k]; return `<div class="it" style="border-top-color:var(--${it.rarity})" ${tipA(itemTip(k))}><img class="ico" src="${itemImg(k)}" alt=""><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span></div>`; }).join('') || `<span class="muted" style="grid-column:1/-1">${own ? 'Bats un boss (au moins 10 attaques) pour ton premier objet.' : 'Aucun objet pour l\'instant.'}</span>`}</div></div>
-        ${own ? `<div class="card acc" style="--acc:#b58cff;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
-          <div class="label">Soutien</div>
-          ${m.supporterUntil ? `<p class="soft" style="margin:0;font-size:14px">♥ Merci ! Tu as <b>+25 % d'XP</b> et le badge Soutien jusqu'au ${new Date(m.supporterUntil).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.</p>` : '<p class="soft" style="margin:0;font-size:14px">Membre de la chaîne YouTube ? Entre le code du mois (dans le post réservé aux membres) : +25 % d\'XP et badge Soutien pendant 30 jours.</p>'}
-          <div style="display:flex;gap:8px"><input id="mcode" placeholder="Code du mois" style="flex:1;text-transform:uppercase"><button class="btn small" id="mcb">Valider</button></div>
-        </div>
-        <div class="card acc" style="--acc:#a970ff;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
-          <div class="label">Jouer sur le live Twitch</div>
-          ${m.linked.twitch ? '<p class="soft" style="margin:0;font-size:14px">✓ Ton compte Twitch est relié : tes <b>!feu</b>, <b>!givre</b>, <b>!foudre</b> en live comptent pour ce héros, et tu le retrouves dans l\'extension sous le stream.</p>'
-            : `<p class="soft" style="margin:0;font-size:14px">Relie ton compte Twitch pour que tes attaques en live comptent pour ce héros. Si tu as déjà joué en live, tes deux héros sont réunis (on garde le plus avancé, avec tous les objets).</p><div>${twBtn('Relier mon compte Twitch')}</div>`}
-        </div>
-        <div class="card acc" style="--acc:var(--givre);padding:16px 18px;display:flex;flex-direction:column;gap:10px">
-          <div class="label">Sauvegarder mon héros</div>
-          <p class="soft" style="margin:0;font-size:14px">${m.linked.google || m.linked.discord || m.linked.twitch || m.linked.login ? 'Ton héros est sauvegardé : connecte-toi de la même façon sur n\'importe quel appareil, téléphone compris, pour le retrouver. Tu peux ajouter d\'autres façons de te connecter.' : 'Pour l\'instant, ton héros n\'est enregistré que sur cet appareil. Choisis comment le sauvegarder : tout ce que tu as déjà gagné est gardé, et tu le retrouves partout.'}</p>
-          ${authBlock(m, true)}
-          <div><button class="btn small" id="shc">Ou afficher mon code de récupération</button></div><div id="rcv"></div>
-          <div class="muted" style="font-size:12px"><a href="vie-privee.html">Données et vie privée</a> · <a href="#" id="del">Supprimer mon héros</a></div>
-        </div>` : ''}
       </div>`;
     return `<div class="sheet">${left}${right}</div>`;
   }
