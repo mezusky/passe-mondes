@@ -35,6 +35,16 @@ nav.tabs a.on { color: var(--text); border-bottom-color: var(--text); }
 .acct-pop { position: absolute; right: 0; top: calc(100% + 10px); width: 360px; max-height: calc(100vh - 90px); overflow: auto; background: #18181b; border: 1px solid #2e2e32; border-radius: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.55); padding: 16px; display: flex; flex-direction: column; gap: 12px; z-index: 30; }
 .acct-pop[hidden] { display: none; }
 .acct-pop hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; width: 100%; }
+.save-warn small { display: block; color: #d9b977; font-size: 12px; margin-top: 2px; }
+#vidstrip { max-width: 1180px; margin: 4px auto 40px; padding: 0 20px; }
+.vstrip { display: flex; align-items: center; gap: 14px; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 8px 14px 8px 8px; text-decoration: none; color: inherit; }
+.vstrip:hover { background: var(--card2); }
+.vstrip img { width: 96px; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; flex: none; }
+.vstrip span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.vstrip small { color: #ff4d5e; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.vstrip b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vstrip em { font-style: normal; font-size: 13px; color: var(--muted); flex: none; }
+@media (max-width: 700px) { .vstrip em { display: none; } #vidstrip { padding: 0 12px; margin-bottom: 84px; } }
 .pseudo-lock { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-size: 14px; }
 .sup-pill { display: inline-block; font-size: 12px; font-weight: 700; color: #d8c2ff; background: rgba(181,140,255,.14); border: 1px solid rgba(181,140,255,.35); border-radius: 999px; padding: 3px 10px; }
 .acct.sup { border-color: rgba(181,140,255,.55); }
