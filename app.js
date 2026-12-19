@@ -76,6 +76,54 @@
   }
   const twBtn = (label) => CFG.TWITCH_CLIENT_ID ? `<button class="btn" id="twl" style="background:#9146ff;border-color:#9146ff;color:#fff">${label}</button>` : '';
 
+  // ---- sauvegarde du héros : Google, Discord, Twitch ou identifiant + mot de passe (au choix, rétroactif) ----
+  const PRIVACY_NOTE = '<p class="muted" style="margin:0;font-size:12px;line-height:1.5">🔒 On ne garde que ce qui sert à retrouver ton héros : un numéro d\'identifiant du service choisi (ni ton e-mail, ni ton nom, ni tes contacts), ou ton identifiant et ton mot de passe chiffré. Rien n\'est revendu ni partagé. <a href="vie-privee.html">En savoir plus</a></p>';
+  async function finishLogin(path, body) {
+    const r = await api(path, { method: 'POST', body }); token = r.token; store.set('guilde_token', token); await loadMe(); show();
+  }
+  function discordLogin() {
+    const st = Math.random().toString(36).slice(2); store.set('guilde_dc_state', st);
+    const back = location.origin + location.pathname.replace(/[^/]*$/, '') + 'discord.html';
+    location.href = 'https://discord.com/oauth2/authorize?' + new URLSearchParams({ client_id: CFG.DISCORD_CLIENT_ID, redirect_uri: back, response_type: 'token', scope: 'identify', state: st });
+  }
+  // create = relier le héros actuel à un identifiant ; sinon = se connecter
+  function authBlock(m, create) {
+    const L = (m && m.linked) || {};
+    const done = (ok, label) => ok ? `<span class="chip" style="background:rgba(47,184,113,.15);color:#5be38a">✓ ${label}</span>` : '';
+    const linkedChips = [done(L.google, 'Google'), done(L.discord, 'Discord'), done(L.twitch, 'Twitch'), done(L.login, 'Identifiant « ' + esc(L.login || '') + ' »')].filter(Boolean).join(' ');
+    return `${linkedChips ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${linkedChips}</div>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        ${CFG.GOOGLE_CLIENT_ID && !L.google ? '<div id="gbtn"></div>' : ''}
+        ${CFG.DISCORD_CLIENT_ID && !L.discord ? '<button class="btn" id="dcl" style="background:#5865f2;border-color:#5865f2;color:#fff">Discord</button>' : ''}
+        ${CFG.TWITCH_CLIENT_ID && !L.twitch ? '<button class="btn" id="twl2" style="background:#9146ff;border-color:#9146ff;color:#fff">Twitch</button>' : ''}
+        ${!L.login ? `<button class="btn" id="pwt">${create ? 'Identifiant + mot de passe' : 'Mon identifiant'}</button>` : ''}
+      </div>
+      <div id="pwf" hidden><div style="display:flex;flex-direction:column;gap:8px">
+        <input id="pwn" maxlength="24" placeholder="Identifiant (3 à 24 caractères)" autocomplete="username">
+        <input id="pwp" type="password" placeholder="Mot de passe (8 caractères minimum)" autocomplete="${create ? 'new-password' : 'current-password'}">
+        <div><button class="btn small" id="pwgo">${create ? 'Créer mon identifiant' : 'Me connecter'}</button></div>
+        ${create ? '<span class="muted" style="font-size:12px">Aucun e-mail demandé : note bien ton mot de passe, il ne peut pas être renvoyé.</span>' : ''}
+      </div></div>
+      <div id="autherr"></div>
+      ${PRIVACY_NOTE}`;
+  }
+  function mountAuth(create) {
+    const err = (e) => { const d = $('#autherr'); if (d) d.innerHTML = `<div class="msg err">${esc(e.message || e)}</div>`; };
+    $('#twl2')?.addEventListener('click', twitchLogin);
+    $('#dcl')?.addEventListener('click', discordLogin);
+    $('#pwt')?.addEventListener('click', () => { const f = $('#pwf'); f.hidden = !f.hidden; if (!f.hidden) $('#pwn').focus(); });
+    $('#pwgo')?.addEventListener('click', () => finishLogin('/api/auth/password', { mode: create ? 'create' : 'login', name: $('#pwn').value, password: $('#pwp').value }).catch(err));
+    $('#pwp')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#pwgo').click(); });
+    if ($('#gbtn')) {
+      const go = () => {
+        google.accounts.id.initialize({ client_id: CFG.GOOGLE_CLIENT_ID, callback: (r) => finishLogin('/api/auth/google', { credential: r.credential }).catch(err) });
+        google.accounts.id.renderButton($('#gbtn'), { theme: 'filled_black', size: 'large', shape: 'pill', text: create ? 'continue_with' : 'signin_with', locale: 'fr' });
+      };
+      if (window.google?.accounts?.id) go();
+      else { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = go; document.head.appendChild(sc); }
+    }
+  }
+
   // ---------------- onglets ----------------
   let stopTab = null;
   async function show() {
@@ -221,16 +269,17 @@
         <p class="soft" style="margin:0">Un Passe-Monde, garçon ou fille, qui grandit avec toi : un nouveau look tous les 50 niveaux.</p>
         <input id="np" maxlength="24" placeholder="Ton pseudo">
         <div style="display:flex;gap:10px"><button class="btn" data-h="garcon">Garçon</button><button class="btn" data-h="fille">Fille</button></div>
-        ${CFG.TWITCH_CLIENT_ID ? `<div class="muted" style="font-size:13px">Tu joues déjà sur le live Twitch ? Retrouve ton héros :</div>${twBtn('Se connecter avec Twitch')}` : ''}
+        <span class="muted" style="font-size:13px">Pas besoin de compte pour jouer. Tu pourras sauvegarder ton héros plus tard, avec tout ce que tu auras gagné.</span>
         <hr style="border:0;border-top:1px solid var(--line);width:100%">
-        <div class="label" style="color:var(--givre)">Tu as déjà un héros sur un autre appareil ?</div>
-        <div style="display:flex;gap:10px"><input id="rc" placeholder="Code de récupération" style="flex:1"><button class="btn" id="rcb">Récupérer</button></div>
+        <div class="label" style="color:var(--givre)">Tu as déjà un héros ? Retrouve-le</div>
+        ${authBlock(null, false)}
+        <div style="display:flex;gap:10px"><input id="rc" placeholder="Ou ton code de récupération" style="flex:1"><button class="btn" id="rcb">Récupérer</button></div>
         <div id="err"></div></div>`;
       app.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', async () => {
         try { const r = await api('/api/player', { method: 'POST', body: { pseudo: $('#np').value, hero: b.dataset.h } }); token = r.token; store.set('guilde_token', token); show(); }
         catch (e) { $('#err').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
       }));
-      $('#twl')?.addEventListener('click', twitchLogin);
+      mountAuth(false);
       $('#rcb').addEventListener('click', async () => { token = $('#rc').value.trim(); store.set('guilde_token', token); if (await loadMe()) show(); else $('#err').innerHTML = '<div class="msg err">Code inconnu.</div>'; });
       return;
     }
@@ -250,6 +299,7 @@
     app.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openPicker(b, m); }));
     app.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', async () => { try { await api('/api/me/stats', { method: 'POST', body: { [b.dataset.st]: Number(b.dataset.n) } }); show(); } catch (e) { toast(e.message); } }));
     $('#twl')?.addEventListener('click', twitchLogin);
+    mountAuth(true);
     $('#mcb').addEventListener('click', async () => { try { const r = await api('/api/me/member-code', { method: 'POST', body: { code: $('#mcode').value } }); toast(r.message); show(); } catch (e) { toast(e.message); } });
     $('#shc').addEventListener('click', () => { $('#rcv').innerHTML = `<code class="k" style="font-size:12px;word-break:break-all;letter-spacing:0">${esc(token)}</code>`; });
     $('#del').addEventListener('click', async (e) => { e.preventDefault(); if (!confirm('Supprimer définitivement ton héros, son niveau et ses objets ?')) return; await api('/api/me', { method: 'DELETE' }); token = null; store.del('guilde_token'); ME = null; location.hash = '#combat'; show(); });
@@ -312,9 +362,10 @@
             : `<p class="soft" style="margin:0;font-size:14px">Relie ton compte Twitch pour que tes attaques en live comptent pour ce héros. Si tu as déjà joué en live, tes deux héros sont réunis (on garde le plus avancé, avec tous les objets).</p><div>${twBtn('Relier mon compte Twitch')}</div>`}
         </div>
         <div class="card acc" style="--acc:var(--givre);padding:16px 18px;display:flex;flex-direction:column;gap:10px">
-          <div class="label">Garder mon héros</div>
-          <p class="soft" style="margin:0;font-size:14px">Ton héros est enregistré sur cet appareil. Pour le retrouver ailleurs, garde ton code de récupération (ne le partage avec personne).</p>
-          <div><button class="btn small" id="shc">Afficher mon code de récupération</button></div><div id="rcv"></div>
+          <div class="label">Sauvegarder mon héros</div>
+          <p class="soft" style="margin:0;font-size:14px">${m.linked.google || m.linked.discord || m.linked.twitch || m.linked.login ? 'Ton héros est sauvegardé : connecte-toi de la même façon sur n\'importe quel appareil, téléphone compris, pour le retrouver. Tu peux ajouter d\'autres façons de te connecter.' : 'Pour l\'instant, ton héros n\'est enregistré que sur cet appareil. Choisis comment le sauvegarder : tout ce que tu as déjà gagné est gardé, et tu le retrouves partout.'}</p>
+          ${authBlock(m, true)}
+          <div><button class="btn small" id="shc">Ou afficher mon code de récupération</button></div><div id="rcv"></div>
           <div class="muted" style="font-size:12px"><a href="vie-privee.html">Données et vie privée</a> · <a href="#" id="del">Supprimer mon héros</a></div>
         </div>` : ''}
       </div>`;
