@@ -193,7 +193,7 @@ async function loadSupport() {
   const j = await call('/api/admin/support', 'GET'); if (!j) return;
   const d = (t) => t ? new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const tw = j.twitch, se = j.se, c = j.counts || {};
-  const twLine = !tw.secret ? '<span style="color:#f5a524">Twitch : il manque le secret client (TWITCH_CLIENT_SECRET) dans Cloudflare.</span>'
+  const twLine = !tw.secret ? '<span style="color:#f5a524">Twitch : il manque le secret de l\'appli Twitch « Passe-Mondes Serveur » (TWITCH_CLIENT_SECRET) dans Cloudflare.</span>'
     : !tw.linked ? 'Twitch : pas encore relié. <button class="btn small" id="twgo">Relier ma chaîne Twitch</button>'
     : tw.error ? `<span style="color:#f5a524">Twitch (${esc(tw.login)}) : ${esc(tw.error)}</span> <button class="btn small" id="twgo">Relier à nouveau</button>`
     : `✓ Twitch relié (${esc(tw.login)})${tw.sync ? ` · ${tw.sync.subs} abonné(s), ${tw.sync.matched} joueur(s) avec le bonus · vérifié le ${d(tw.sync.at)}` : ''}${tw.sync && tw.sync.error ? ` · <span style="color:#f5a524">${esc(tw.sync.error)}</span>` : ''}`;
