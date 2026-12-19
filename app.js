@@ -128,12 +128,32 @@
 
   // ---- compte, en haut à droite : connexion, sauvegarde, code, soutien, déconnexion ----
   const isSaved = (m) => !!(m && m.linked && (m.linked.google || m.linked.discord || m.linked.twitch || m.linked.login));
+  const isSup = (m) => !!(m && m.supporterUntil);
+  const dShort = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const SUP_PILL = '<span class="sup-pill">♥ Soutien · +25 % d\'XP</span>';
+  function supportBlock(m) {
+    const S = m.support || {}; const L = m.linked || {};
+    const ok = (t) => `<span class="sup-ok">✓ ${t}</span>`;
+    return `<div class="label" style="color:#b58cff">Soutien</div>
+      ${isSup(m) ? `<div class="sup-on"><b>♥ Bonus actif : +25 % d'XP</b><span>Merci de soutenir la chaîne ! Ton badge Soutien est visible dans le classement.</span></div>`
+        : `<p class="soft" style="margin:0;font-size:13px">Tu soutiens la chaîne ? Merci ! Que tu sois <b>membre YouTube</b>, <b>abonné Twitch</b> ou que tu aies fait un <b>don</b>, tu as <b>+25 % d'XP</b> et le badge ♥ Soutien.</p>`}
+      <div class="sup-rows">
+        <div class="sup-row"><div class="sup-h"><span>Membre YouTube</span>${S.youtube ? ok(`jusqu'au ${dShort(S.youtube)}`) : ''}</div>
+          ${S.youtube ? '' : '<div class="muted" style="font-size:12px">Le code du mois est dans le post réservé aux membres.</div><div style="display:flex;gap:8px"><input id="mcode" placeholder="Code du mois" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn small" id="mcb">Valider</button></div>'}</div>
+        <div class="sup-row"><div class="sup-h"><span>Abonné Twitch</span>${S.twitch ? ok('actif') : ''}</div>
+          <div class="muted" style="font-size:12px">${S.twitch ? 'Le bonus reste actif tant que tu es abonné, vérifié automatiquement.' : L.twitch ? 'Automatique : si tu es abonné, le bonus s\'active tout seul (vérifié toutes les 3 h).' : 'Relie ton Twitch (bouton Twitch plus haut) : si tu es abonné, le bonus s\'active tout seul.'}</div></div>
+        <div class="sup-row"><div class="sup-h"><span>Don</span>${S.don ? ok(`jusqu'au ${dShort(S.don)}`) : ''}</div>
+          <div class="muted" style="font-size:12px">5 € = 30 jours de bonus (10 € = 60 jours…). Mets ton code dans le message du don :</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code class="k" style="font-size:14px">${esc(m.donCode || '…')}</code><button class="btn small" id="dccopy" type="button">Copier</button>${m.tipUrl ? `<a class="btn small" href="${esc(m.tipUrl)}" target="_blank" rel="noopener" style="text-decoration:none">Faire un don</a>` : ''}</div></div>
+      </div>`;
+  }
   function paintAcct() {
     const b = $('#acct'); if (!b) return;
     if (!ME) { b.className = 'acct guest'; b.innerHTML = '<span>Se connecter</span>'; return; }
     b.className = 'acct';
-    b.innerHTML = `<span class="av-s" style="${avBg(ME.hero, ME.tier)}"><span class="dot ${isSaved(ME) ? '' : 'warn'}"></span></span><span class="nm">${esc(ME.pseudo)}<small>Niv ${ME.level} · ${isSaved(ME) ? 'sauvegardé' : 'non sauvegardé'}</small></span>`;
-    b.title = isSaved(ME) ? 'Mon compte' : 'Mon compte : héros pas encore sauvegardé';
+    b.innerHTML = `<span class="av-s" style="${avBg(ME.hero, ME.tier)}"><span class="dot ${isSaved(ME) ? '' : 'warn'}"></span></span><span class="nm">${esc(ME.pseudo)}<small>Niv ${ME.level} · ${isSup(ME) ? '<b style="color:#c9a8ff">♥ +25 % XP</b>' : isSaved(ME) ? 'sauvegardé' : 'non sauvegardé'}</small></span>`;
+    b.title = (isSaved(ME) ? 'Mon compte' : 'Mon compte : héros pas encore sauvegardé') + (isSup(ME) ? ' · bonus Soutien actif (+25 % d\'XP)' : '');
+    b.classList.toggle('sup', isSup(ME));
   }
   function openAcct(force) {
     const pop = $('#acctpop'); const open = force ?? pop.hidden;
@@ -153,22 +173,21 @@
     }
     const m = ME; const L = m.linked;
     pop.innerHTML = `<div style="display:flex;gap:12px;align-items:center"><span class="av-s" style="${avBg(m.hero, m.tier)};width:46px;height:46px"></span>
-        <div style="flex:1;min-width:0"><div class="serif" style="font-size:18px;overflow:hidden;text-overflow:ellipsis">${esc(m.pseudo)}</div><div class="muted" style="font-size:13px">Niveau ${m.level} · ${esc(m.tierName)}</div></div>
+        <div style="flex:1;min-width:0"><div class="serif" style="font-size:18px;overflow:hidden;text-overflow:ellipsis">${esc(m.pseudo)}</div><div class="muted" style="font-size:13px">Niveau ${m.level} · ${esc(m.tierName)}</div>${isSup(m) ? `<div style="margin-top:4px">${SUP_PILL}</div>` : ''}</div>
         <a class="btn small" href="#fiche" id="gofiche" style="text-decoration:none">Ma fiche</a></div>
       <div class="label" style="color:var(--givre)">Sauvegarde</div>
       <p class="soft" style="margin:0;font-size:13px">${isSaved(m) ? '✓ Ton héros est sauvegardé : connecte-toi de la même façon sur n\'importe quel appareil, téléphone compris.' : '⚠ Ton héros n\'est enregistré que sur cet appareil. Sauvegarde-le en un clic : tout ce que tu as gagné est gardé.'}</p>
       ${authBlock(m, true)}
       ${L.twitch ? '<p class="muted" style="margin:0;font-size:12px">Twitch relié : tes <b>!feu</b>, <b>!givre</b>, <b>!foudre</b> en live comptent pour ce héros.</p>' : ''}
       <hr>
-      <div class="label" style="color:#b58cff">Soutien</div>
-      ${m.supporterUntil ? `<p class="soft" style="margin:0;font-size:13px">♥ +25 % d'XP et badge Soutien jusqu'au ${new Date(m.supporterUntil).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.</p>` : '<p class="muted" style="margin:0;font-size:12px">Membre de la chaîne YouTube ? Code du mois (post réservé aux membres) : +25 % d\'XP et badge pendant 30 jours.</p>'}
-      <div style="display:flex;gap:8px"><input id="mcode" placeholder="Code du mois" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn small" id="mcb">Valider</button></div>
+      ${supportBlock(m)}
       <hr>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="shc">Code de récupération</button><button class="btn small" id="logout">Se déconnecter</button></div><div id="rcv"></div>
       <div class="muted" style="font-size:12px"><a href="vie-privee.html">Données et vie privée</a> · <a href="#" id="del">Supprimer mon héros</a></div>`;
     mountAuth(true);
     $('#gofiche').addEventListener('click', () => openAcct(false));
-    $('#mcb').addEventListener('click', async () => { try { const r = await api('/api/me/member-code', { method: 'POST', body: { code: $('#mcode').value } }); toast(r.message); await loadMe(); renderAcct(); } catch (e) { toast(e.message); } });
+    $('#dccopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(m.donCode || ''); toast('Code copié : colle-le dans le message de ton don.'); } catch { toast(m.donCode || ''); } });
+    $('#mcb')?.addEventListener('click', async () => { try { const r = await api('/api/me/member-code', { method: 'POST', body: { code: $('#mcode').value } }); toast(r.message); await loadMe(); renderAcct(); show(); } catch (e) { toast(e.message); } });
     $('#shc').addEventListener('click', () => { $('#rcv').innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:4px">Garde-le pour toi : il donne accès à ton héros.</div><code class="k" style="font-size:12px;word-break:break-all;letter-spacing:0">${esc(token)}</code>`; });
     $('#logout').addEventListener('click', () => {
       if (!isSaved(m) && !confirm('Ton héros n\'est pas sauvegardé : sans ton code de récupération, tu ne pourras plus le retrouver. Te déconnecter quand même ?')) return;
@@ -377,7 +396,7 @@
     const left = `
       <div style="display:flex;flex-direction:column;gap:12px">
         <div class="hero-frame t${m.tier}"><img src="${heroImg(m.hero, m.tier)}" alt="${esc(m.pseudo)}, palier ${esc(m.tierName)}"></div>
-        <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div>${title}${m.supporterUntil ? '<div style="color:#b58cff;font-size:13px;font-weight:700;margin:2px 0 4px">♥ Soutien</div>' : ''}<div class="soft" id="tn">Niveau ${m.level} · ${esc(m.tierName)}</div>
+        <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div>${title}${m.supporterUntil ? `<div style="margin:4px 0 6px">${own ? `<span class="sup-pill" title="${m.support && m.support.twitch ? 'Abonné Twitch : actif tant que tu es abonné' : `Jusqu'au ${dShort(m.supporterUntil)}`}">♥ Soutien · +25 % d'XP</span>` : '<span class="sup-pill">♥ Soutien</span>'}</div>` : ''}<div class="soft" id="tn">Niveau ${m.level} · ${esc(m.tierName)}</div>
           <div style="margin-top:6px;font-size:13px"><span class="muted">Puissance</span> <b style="color:var(--L);font-size:16px">${fmt(m.power)}</b>${!own && m.rank ? ` <span class="muted">· ${m.rank}<sup>${m.rank === 1 ? 'er' : 'e'}</sup> du classement</span>` : ''}</div></div>
         <div><div class="bar xp"><div style="width:${m.xpNext ? (m.xp / m.xpNext) * 100 : 100}%"></div></div>
           <div class="row" style="font-size:12px;margin-top:6px"><span class="muted">${m.xpNext ? `${fmt(m.xp)} / ${fmt(m.xpNext)} XP` : 'Niveau maximum'}</span><span class="muted">${next ? `${next[m.hero]} au niveau ${next.min}` : 'Palier maximum'}</span></div>
