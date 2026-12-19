@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passe-Mondes · connexion Discord</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main style="max-width:520px"><div class="msg" id="m">Connexion à Discord…</div></main>
+<script src="config.js"></script>
+<script>
+(async () => {
+  const m = document.getElementById('m');
+  const h = new URLSearchParams(location.hash.slice(1));
+  const st = (() => { try { return localStorage.getItem('guilde_dc_state'); } catch { return null; } })();
+  history.replaceState(null, '', location.pathname); // retire le jeton de l'adresse
+  if (!h.get('access_token') || h.get('state') !== st) { m.textContent = 'Connexion annulée ou expirée.'; m.insertAdjacentHTML('beforeend', ' <a href="index.html#fiche">Retour</a>'); return; }
+  try {
+    const cur = localStorage.getItem('guilde_token');
+    const r = await fetch(String(window.GUILDE_CONFIG.API_URL).replace(/\/+$/, '') + '/api/auth/discord', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cur ? { Authorization: 'Bearer ' + cur } : {}) }, body: JSON.stringify({ accessToken: h.get('access_token') }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Erreur');
+    localStorage.setItem('guilde_token', j.token); localStorage.removeItem('guilde_dc_state');
+    location.replace('index.html#fiche');
+  } catch (e) { m.textContent = 'Connexion impossible : ' + e.message; }
+})();
+</script>
+</body>
+</html>
