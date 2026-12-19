@@ -79,7 +79,7 @@
   const twBtn = (label) => CFG.TWITCH_CLIENT_ID ? `<button class="btn" id="twl" style="background:#9146ff;border-color:#9146ff;color:#fff">${label}</button>` : '';
 
   // ---- sauvegarde du héros : Google, Discord, Twitch ou identifiant + mot de passe (au choix, rétroactif) ----
-  const PRIVACY_NOTE = '<p class="muted" style="margin:0;font-size:12px;line-height:1.5">🔒 On ne garde que ce qui sert à retrouver ton héros : un numéro d\'identifiant du service choisi (ni ton e-mail, ni ton nom, ni tes contacts), ou ton identifiant et ton mot de passe chiffré. Rien n\'est revendu ni partagé. <a href="vie-privee.html">En savoir plus</a></p>';
+  const PRIVACY_NOTE = '<p class="muted" style="margin:0;font-size:11.5px">🔒 Aucun e-mail ni nom gardé, rien n\'est revendu. <a href="vie-privee.html">En savoir plus</a></p>';
   async function finishLogin(path, body) {
     const r = await api(path, { method: 'POST', body }); token = r.token; store.set('guilde_token', token); await loadMe(); openAcct(false); show(); toast('Héros sauvegardé et connecté.');
   }
@@ -88,26 +88,22 @@
     const back = location.origin + location.pathname.replace(/[^/]*$/, '') + 'discord.html';
     location.href = 'https://discord.com/oauth2/authorize?' + new URLSearchParams({ client_id: CFG.DISCORD_CLIENT_ID, redirect_uri: back, response_type: 'token', scope: 'identify', state: st });
   }
-  // create = relier le héros actuel à un identifiant ; sinon = se connecter
+  // boutons de connexion, compacts (le menu du compte doit rester petit)
   function authBlock(m, create) {
     const L = (m && m.linked) || {};
-    const done = (ok, label) => ok ? `<span class="chip" style="background:rgba(47,184,113,.15);color:#5be38a">✓ ${label}</span>` : '';
-    const linkedChips = [done(L.google, 'Google'), done(L.discord, 'Discord'), done(L.twitch, 'Twitch'), done(L.login, 'Identifiant « ' + esc(L.login || '') + ' »')].filter(Boolean).join(' ');
-    return `${linkedChips ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${linkedChips}</div>` : ''}
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    const btn = (id, label, bg) => `<button class="prov" id="${id}" style="--pc:${bg}">${label}</button>`;
+    return `<div class="provs">
+        ${CFG.TWITCH_CLIENT_ID && !L.twitch ? btn('twl2', 'Twitch', '#9146ff') : ''}
+        ${CFG.DISCORD_CLIENT_ID && !L.discord ? btn('dcl', 'Discord', '#5865f2') : ''}
         ${CFG.GOOGLE_CLIENT_ID && !L.google ? '<div id="gbtn"></div>' : ''}
-        ${CFG.DISCORD_CLIENT_ID && !L.discord ? '<button class="btn" id="dcl" style="background:#5865f2;border-color:#5865f2;color:#fff">Discord</button>' : ''}
-        ${CFG.TWITCH_CLIENT_ID && !L.twitch ? '<button class="btn" id="twl2" style="background:#9146ff;border-color:#9146ff;color:#fff">Twitch</button>' : ''}
-        ${!L.login ? `<button class="btn" id="pwt">${create ? 'Identifiant + mot de passe' : 'Mon identifiant'}</button>` : ''}
+        ${!L.login ? btn('pwt', create ? 'Identifiant' : 'Mon identifiant', '#3a3a40') : ''}
       </div>
-      <div id="pwf" hidden><div style="display:flex;flex-direction:column;gap:8px">
-        <input id="pwn" maxlength="24" placeholder="Identifiant (3 à 24 caractères)" autocomplete="username">
-        <input id="pwp" type="password" placeholder="Mot de passe (8 caractères minimum)" autocomplete="${create ? 'new-password' : 'current-password'}">
-        <div><button class="btn small" id="pwgo">${create ? 'Créer mon identifiant' : 'Me connecter'}</button></div>
-        ${create ? '<span class="muted" style="font-size:12px">Aucun e-mail demandé : note bien ton mot de passe, il ne peut pas être renvoyé.</span>' : ''}
+      <div id="pwf" hidden><div style="display:flex;flex-direction:column;gap:6px">
+        <input id="pwn" maxlength="24" placeholder="Identifiant" autocomplete="username">
+        <input id="pwp" type="password" placeholder="Mot de passe (8 caractères min.)" autocomplete="${create ? 'new-password' : 'current-password'}">
+        <div style="display:flex;gap:8px;align-items:center"><button class="btn small" id="pwgo">${create ? 'Créer' : 'Me connecter'}</button>${create ? '<span class="muted" style="font-size:11.5px">Sans e-mail : note bien ton mot de passe.</span>' : ''}</div>
       </div></div>
-      <div id="autherr"></div>
-      ${PRIVACY_NOTE}`;
+      <div id="autherr"></div>`;
   }
   function mountAuth(create) {
     const err = (e) => { const d = $('#autherr'); if (d) d.innerHTML = `<div class="msg err">${esc(e.message || e)}</div>`; };
@@ -134,18 +130,14 @@
   function supportBlock(m) {
     const S = m.support || {}; const L = m.linked || {};
     const ok = (t) => `<span class="sup-ok">✓ ${t}</span>`;
-    return `<div class="label" style="color:#b58cff">Soutien</div>
-      ${isSup(m) ? `<div class="sup-on"><b>♥ Bonus actif : +25 % d'XP</b><span>Merci de soutenir la chaîne ! Ton badge Soutien est visible dans le classement.</span></div>`
-        : `<p class="soft" style="margin:0;font-size:13px">Tu soutiens la chaîne ? Merci ! Que tu sois <b>membre YouTube</b>, <b>abonné Twitch</b> ou que tu aies fait un <b>don</b>, tu as <b>+25 % d'XP</b> et le badge ♥ Soutien.</p>`}
-      <div class="sup-rows">
-        <div class="sup-row"><div class="sup-h"><span>Membre YouTube</span>${S.youtube ? ok(`jusqu'au ${dShort(S.youtube)}`) : ''}</div>
-          ${S.youtube ? '' : '<div class="muted" style="font-size:12px">Le code du mois est dans le post réservé aux membres.</div><div style="display:flex;gap:8px"><input id="mcode" placeholder="Code du mois" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn small" id="mcb">Valider</button></div>'}</div>
-        <div class="sup-row"><div class="sup-h"><span>Abonné Twitch</span>${S.twitch ? ok('actif') : ''}</div>
-          <div class="muted" style="font-size:12px">${S.twitch ? 'Le bonus reste actif tant que tu es abonné, vérifié automatiquement.' : L.twitch ? 'Automatique : si tu es abonné, le bonus s\'active tout seul (vérifié toutes les 3 h).' : 'Relie ton Twitch (bouton Twitch plus haut) : si tu es abonné, le bonus s\'active tout seul.'}</div></div>
-        <div class="sup-row"><div class="sup-h"><span>Don</span>${S.don ? ok(`jusqu'au ${dShort(S.don)}`) : ''}</div>
-          <div class="muted" style="font-size:12px">5 € = 30 jours de bonus (10 € = 60 jours…). Dans le message du don, écris <b>MEZU</b> suivi de ton pseudo :</div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code class="k" style="font-size:14px">MEZU ${esc(m.pseudo)}</code><button class="btn small" id="dccopy" type="button">Copier</button>${m.tipUrl ? `<a class="btn small" href="${esc(m.tipUrl)}" target="_blank" rel="noopener" style="text-decoration:none">Faire un don</a>` : ''}</div></div>
-      </div>`;
+    return `<details class="acc-sec"${isSup(m) ? '' : ''}><summary><span>Soutien</span>${isSup(m) ? '<span class="sup-pill">♥ +25 % d\'XP</span>' : '<span class="muted" style="font-size:12px">+25 % d\'XP pour les soutiens</span>'}</summary>
+      <div class="acc-body">
+        <p class="muted" style="margin:0;font-size:12px">${isSup(m) ? 'Merci de soutenir la chaîne ! Ton bonus et ton badge sont actifs.' : 'Membre YouTube, abonné Twitch ou un don : même bonus, +25 % d\'XP et le badge ♥.'}</p>
+        <div class="sup-line"><b>Membre YouTube</b>${S.youtube ? ok(`jusqu'au ${dShort(S.youtube)}`) : '<span style="display:flex;gap:6px"><input id="mcode" placeholder="Code" style="width:96px;text-transform:uppercase"><button class="btn small" id="mcb">OK</button></span>'}</div>
+        <div class="sup-line"><b>Abonné Twitch</b>${S.twitch ? ok('actif') : `<span class="muted" style="font-size:12px">${L.twitch ? 'automatique' : 'relie ton Twitch'}</span>`}</div>
+        <div class="sup-line"><b>Don</b>${S.don ? ok(`jusqu'au ${dShort(S.don)}`) : '<span class="muted" style="font-size:12px">5 € = 30 jours</span>'}</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Message du don :</span><code class="k" style="font-size:12px">MEZU ${esc(m.pseudo)}</code><button class="btn small" id="dccopy" type="button">Copier</button>${m.tipUrl ? `<a class="btn small" href="${esc(m.tipUrl)}" target="_blank" rel="noopener" style="text-decoration:none">Faire un don</a>` : ''}</div>
+      </div></details>`;
   }
   function paintAcct() {
     const b = $('#acct'); if (!b) return;
@@ -163,29 +155,29 @@
   function renderAcct() {
     const pop = $('#acctpop');
     if (!ME) {
-      pop.innerHTML = `<div class="serif" style="font-size:18px">Se connecter</div>
-        <p class="soft" style="margin:0;font-size:13px">Tu as déjà un héros ? Retrouve-le. Sinon, pas besoin de compte : attaque un boss, ton héros est créé tout seul.</p>
+      pop.innerHTML = `<div class="serif" style="font-size:17px">Retrouver mon héros</div>
+        <p class="muted" style="margin:0;font-size:12px">Pas encore de héros ? Pas besoin de compte : attaque un boss, il est créé tout seul.</p>
         ${authBlock(null, false)}
-        <hr><div class="label" style="color:var(--muted)">J'ai un code de récupération</div>
-        <p class="muted" style="margin:0;font-size:12px">Le code affiché dans « Mon compte » sur ton autre appareil : il suffit à retrouver ton héros, sans aucun compte.</p>
-        <div style="display:flex;gap:8px"><input id="rc" placeholder="Colle ton code ici" style="flex:1;min-width:0"><button class="btn small" id="rcb">Récupérer</button></div><div id="rcerr"></div>`;
+        <details class="acc-sec"><summary><span>J'ai un code de récupération</span></summary><div class="acc-body">
+          <p class="muted" style="margin:0;font-size:12px">Le code de « Mon compte » sur ton autre appareil suffit, sans aucun compte.</p>
+          <div style="display:flex;gap:6px"><input id="rc" placeholder="Colle ton code" style="flex:1;min-width:0"><button class="btn small" id="rcb">OK</button></div><div id="rcerr"></div>
+        </div></details>
+        ${PRIVACY_NOTE}`;
       mountAuth(false);
       $('#rcb').addEventListener('click', async () => { const old = token; token = $('#rc').value.trim(); store.set('guilde_token', token); if (await loadMe()) { openAcct(false); show(); } else { token = old; old ? store.set('guilde_token', old) : store.del('guilde_token'); $('#rcerr').innerHTML = '<div class="msg err">Code inconnu.</div>'; } });
       return;
     }
     const m = ME; const L = m.linked;
-    pop.innerHTML = `<div style="display:flex;gap:12px;align-items:center"><span class="av-s" style="${avBg(m.hero, m.tier)};width:46px;height:46px"></span>
-        <div style="flex:1;min-width:0"><div class="serif" style="font-size:18px;overflow:hidden;text-overflow:ellipsis">${esc(m.pseudo)}</div><div class="muted" style="font-size:13px">Niveau ${m.level} · ${esc(m.tierName)}</div>${isSup(m) ? `<div style="margin-top:4px">${SUP_PILL}</div>` : ''}</div>
+    const links = [L.twitch && 'Twitch', L.discord && 'Discord', L.google && 'Google', L.login && 'Identifiant'].filter(Boolean);
+    pop.innerHTML = `<div style="display:flex;gap:10px;align-items:center"><span class="av-s" style="${avBg(m.hero, m.tier)};width:40px;height:40px"></span>
+        <div style="flex:1;min-width:0"><div class="serif" style="font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.pseudo)}</div><div class="muted" style="font-size:12px">Niveau ${m.level} · ${esc(m.tierName)}</div></div>
         <a class="btn small" href="#fiche" id="gofiche" style="text-decoration:none">Ma fiche</a></div>
-      <div class="label" style="color:var(--givre)">Sauvegarde</div>
-      <p class="soft" style="margin:0;font-size:13px">${isSaved(m) ? '✓ Ton héros est sauvegardé : connecte-toi de la même façon sur n\'importe quel appareil, téléphone compris.' : '⚠ Ton héros n\'est enregistré que sur cet appareil. Sauvegarde-le en un clic : tout ce que tu as gagné est gardé.'}</p>
-      ${authBlock(m, true)}
-      ${L.twitch ? '<p class="muted" style="margin:0;font-size:12px">Twitch relié : tes <b>!feu</b>, <b>!givre</b>, <b>!foudre</b> en live comptent pour ce héros.</p>' : ''}
-      <hr>
+      ${isSaved(m)
+        ? `<details class="acc-sec"><summary><span class="sav ok">● Sauvegardé</span><span class="muted" style="font-size:12px">${links.join(', ')}</span></summary><div class="acc-body"><span class="muted" style="font-size:12px">Ajouter une autre connexion :</span>${authBlock(m, true)}${PRIVACY_NOTE}</div></details>`
+        : `<div class="acc-warn"><span class="sav">● Pas encore sauvegardé</span><span class="muted" style="font-size:12px">Connecte-toi en un clic pour le garder sur tous tes appareils.</span>${authBlock(m, true)}${PRIVACY_NOTE}</div>`}
       ${supportBlock(m)}
-      <hr>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="shc">Code de récupération</button><button class="btn small" id="logout">Se déconnecter</button></div><div id="rcv"></div>
-      <div class="muted" style="font-size:12px"><a href="vie-privee.html">Données et vie privée</a> · <a href="#" id="del">Supprimer mon héros</a></div>`;
+      <div class="acc-foot"><button class="lnk" id="shc">Code de récupération</button><button class="lnk" id="logout">Se déconnecter</button></div><div id="rcv"></div>
+      <div class="muted" style="font-size:11.5px"><a href="vie-privee.html">Vie privée</a> · <a href="#" id="del">Supprimer mon héros</a></div>`;
     mountAuth(true);
     $('#gofiche').addEventListener('click', () => openAcct(false));
     $('#dccopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText('MEZU ' + m.pseudo); toast('Copié : colle-le dans le message de ton don.'); } catch { toast('MEZU ' + m.pseudo); } });
