@@ -377,6 +377,8 @@
       const tn = DATA.tiers[m.tier][hero]; $('#tn').textContent = `Niveau ${m.level} · ${tn}`;
       try { await api('/api/me/profile', { method: 'POST', body: { hero } }); } catch (e) { hero = prev; toast(e.message); show(); }
     }));
+    $('#psedit')?.addEventListener('click', () => { $('#psview').hidden = true; $('#psform').hidden = false; const i = $('#ps'); i.focus(); i.select(); });
+    $('#pscancel')?.addEventListener('click', () => { $('#ps').value = m.pseudo; $('#psform').hidden = true; $('#psview').hidden = false; });
     $('#sv')?.addEventListener('click', async () => {
       const v = $('#ps').value.replace(/\s+/g, ' ').trim(); if (!v || v === m.pseudo) return;
       const until = new Date(Date.now() + 30 * 86400000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
@@ -418,8 +420,9 @@
           <div class="label">Personnaliser</div>
           <div style="display:flex;gap:8px"><button class="btn small" data-h="garcon" ${m.hero === 'garcon' ? 'style="border-color:#ededed"' : ''}>Garçon</button><button class="btn small" data-h="fille" ${m.hero === 'fille' ? 'style="border-color:#ededed"' : ''}>Fille</button></div>
           ${m.pseudoLockedUntil ? `<div class="pseudo-lock"><span>🔒 Pseudo <b>${esc(m.pseudo)}</b></span><small class="muted">Prochain changement possible le ${dShort(m.pseudoLockedUntil)}.</small></div>`
-            : `<div style="display:flex;gap:8px"><input id="ps" maxlength="20" value="${esc(m.pseudo)}" style="flex:1;min-width:0" aria-label="Pseudo"><button class="btn small" id="sv">Valider</button></div>
-          <small class="muted" style="font-size:12px;line-height:1.4">Choisis bien : une fois validé, ton pseudo est verrouillé ${30} jours. 3 à 20 caractères, sans insulte ni pub.</small>`}
+            : `<div class="pseudo-lock" id="psview"><div class="ps-row"><span>Pseudo <b>${esc(m.pseudo)}</b></span><button class="btn small" id="psedit">Changer</button></div></div>
+          <div id="psform" hidden><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="ps" maxlength="20" value="${esc(m.pseudo)}" style="flex:1 1 100%;min-width:0" aria-label="Pseudo"><button class="btn small" id="sv">Valider</button><button class="btn small" id="pscancel">Annuler</button></div>
+          <small class="muted" style="font-size:12px;line-height:1.4;display:block;margin-top:6px">Choisis bien : une fois validé, ton pseudo est verrouillé 30 jours. 3 à 20 caractères, sans insulte ni pub.</small></div>`}
           <a class="muted" style="font-size:12px" href="#heros/${encodeURIComponent(m.id)}">Voir ma fiche comme les autres la voient</a>
         </div>` : '<a class="btn small" href="#classement" style="text-align:center;text-decoration:none">← Retour au classement</a>'}
       </div>`;
