@@ -22,10 +22,13 @@
       <a href="#classement" data-tab="classement">Classement</a>
     </nav>
     <div class="socials">
-      <a class="soc yt" id="lnk-yt" target="_blank" rel="noopener"><i></i><span class="lbl">YouTube</span></a>
-      <a class="soc tw hidden" id="lnk-tw" target="_blank" rel="noopener"><i></i><span class="lbl">Twitch</span></a>
+      <a class="soc yt" id="lnk-yt" target="_blank" rel="noopener" title="La chaîne YouTube" aria-label="YouTube"><i></i><span class="lbl">YouTube</span></a>
+      <a class="soc tw hidden" id="lnk-tw" target="_blank" rel="noopener" title="La chaîne Twitch" aria-label="Twitch"><i></i><span class="lbl">Twitch</span></a>
     </div>
-    <div class="who" id="who"></div>
+    <div class="acct-wrap">
+      <button type="button" class="acct" id="acct" aria-haspopup="true" aria-expanded="false"><span class="acct-in">Se connecter</span></button>
+      <div class="acct-pop" id="acctpop" hidden></div>
+    </div>
   </div>
 </header>
 
