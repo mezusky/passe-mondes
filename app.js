@@ -239,13 +239,18 @@
       const alive = b.status === 'active';
       const pct = Math.max(0, (b.hp / b.hpMax) * 100);
       const weak = b.noWeak ? '<span class="chip unk">Aucune</span> <span class="muted">tous les éléments se valent</span>' : b.weakness ? `<span class="chip ${b.weakness.el}">${EL[b.weakness.el]}</span> <span class="muted">${b.weakness.viaEsprit ? 'vue grâce à ton Éclat de l\'Esprit' : 'découverte par ' + esc(b.weakness.by)}</span>` : '<span class="chip unk">???</span> <span class="muted">à découvrir : essaie les trois éléments</span>';
+      const rot = alive && b.rotationEndsAt && !b.noWeak; // Chatastrophe : faiblesse qui change toutes les 10 min
+      const rotLeft = rot ? Math.max(1, Math.ceil((b.rotationEndsAt - Date.now()) / 60000)) : 0;
+      const weakRow = weak + (rot ? ` <span class="muted">· change dans ${rotLeft} min</span>` : '');
+      const aura = rot && b.weakness ? ` style="filter:drop-shadow(0 0 14px var(--${b.weakness.el})) drop-shadow(0 0 4px var(--${b.weakness.el}))"` : '';
+      const mechanic = rot ? 'Toutes les 10 min, elle change d\'humeur et de faiblesse. Dès que quelqu\'un la trouve, elle s\'entoure de la couleur de l\'élément.' : b.mechanic;
       const mine = state.mine || { attacks: 0, damage: 0 };
       const ends = alive ? timeLeft(b.endsAt) : b.status === 'dead' ? 'Vaincu !' : 'Il s\'est enfui…';
       app.innerHTML = `
       <div class="fight">
         <section class="card boss-card" aria-label="Boss du moment">
           <div class="stage ${b.phase === 2 ? 'p2' : ''} ${alive ? '' : 'dead'} ${b.diving ? 'diving' : ''} ${b.special ? 'special' : ''}" id="stage">
-            <img src="${bossImg(b.kind)}" alt="${esc(b.name)}">
+            <img src="${bossImg(b.kind)}" alt="${esc(b.name)}"${aura}>
             <div class="flash" id="flash"></div>
             ${b.rage ? '<div class="banner" style="color:#ff8a5c">Roulade de rage : coups ×2 !</div>' : ''}
             ${b.diving ? '<div class="banner" style="color:#6cb8ff">Il a plongé… il remonte dans un instant</div>' : ''}
@@ -256,13 +261,13 @@
             <div class="row"><div><div class="serif" style="font-size:28px">${esc(b.name)}</div><div class="soft" style="font-size:14px">${esc(b.title)}${b.phases > 1 ? ` · phase ${b.phase}/2` : ''}</div>${b.special ? '<div style="color:var(--L);font-size:13px;font-weight:700;margin-top:4px">✦ Boss spécial · XP doublée · un butin en plus</div>' : ''}${b.wounded ? '<div style="color:#ff8a8a;font-size:13px;font-weight:700;margin-top:4px">✚ Revient blessé : il s\'est enfui la dernière fois, il a 25 % de PV en moins</div>' : ''}${state.event ? `<div style="color:var(--givre);font-size:13px;font-weight:700;margin-top:4px">✦ ${esc(state.event.label)} jusqu'au ${new Date(state.event.until).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>` : ''}</div>
               <div style="text-align:right;font-size:13px" class="muted">${ends}<br>${fmt(b.participants)} joueur${b.participants > 1 ? 's' : ''}</div></div>
             <div class="bar"><div style="width:${pct}%"></div></div>
-            <div class="row" style="font-size:12px"><span class="muted">${fmt(b.hp)} / ${fmt(b.hpMax)} PV</span><span>Faiblesse : ${weak}</span></div>
+            <div class="row" style="font-size:12px"><span class="muted">${fmt(b.hp)} / ${fmt(b.hpMax)} PV</span><span>Faiblesse : ${weakRow}</span></div>
             ${b.guardHp > 0 ? `<div class="label" style="color:var(--givre)">Gardes à abattre d'abord : ${fmt(b.guardHp)} PV</div>` : ''}
             ${alive ? `<div class="attacks">${['feu', 'givre', 'foudre'].map((e, i) => `<button class="atk ${e}" data-el="${e}" type="button">${EL[e]}<kbd>${i + 1}</kbd><span class="cd"></span></button>`).join('')}</div>
             <div class="row" style="font-size:13px"><span class="muted">Tes attaques comptées : <b style="color:var(--text)">${mine.attacks}</b> / ${DATA.rules.attackCap} · dégâts : ${fmt(mine.damage)}</span>${b.heals ? `<span style="color:#5be38a">Attention : ${EL[b.heals]} le soigne</span>` : ''}</div>`
             : `<div class="msg">${b.status === 'dead' ? 'Le boss est tombé ! L\'XP et le butin ont été distribués : regarde ta fiche.' : 'Le boss s\'est enfui. Tu gardes l\'XP de participation, ton effort compte pour son objet garanti, et il reviendra blessé.'}</div>`}
             ${!ME ? '<div class="muted" style="font-size:13px">Pas encore de héros ? Attaque quand même : il est créé à ta première attaque, tu le personnaliseras après.</div>' : ''}
-            <div class="muted" style="font-size:13px">${esc(b.mechanic)}</div>
+            <div class="muted" style="font-size:13px">${esc(mechanic)}</div>
             <div id="rew"></div>
           </div>
         </section>
