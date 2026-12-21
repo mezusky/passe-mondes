@@ -87,13 +87,22 @@
     <div id="hero" class="soft" style="font-size:14px">Chargement…</div>
     <div class="grid2">
       <label class="field">Niveau (1 à 200)<input id="lv" type="number" min="1" max="200"></label>
-      <label class="field">Points à placer<input id="pts" type="number" min="0" max="300"></label>
+      <label class="field">Points à placer (200 au total au niveau 200)<input id="pts" type="number" min="0" max="300"></label>
       <label class="field">Force<input id="sf" type="number" min="0" max="100"></label>
       <label class="field">Précision<input id="sp" type="number" min="0" max="100"></label>
       <label class="field">Fortune<input id="so" type="number" min="0" max="100"></label>
       <label class="field">XP de repos (0 à 1500)<input id="rs" type="number" min="0" max="1500"></label>
       <label class="field">Orbis (0 à 100 000)<input id="orb" type="number" min="0" max="100000"></label>
     </div>
+    <div class="label" style="color:var(--L);margin-top:4px">Talents (répartitions toutes prêtes, niveau 200)</div>
+    <div class="row-btn">
+      <button class="btn small" data-build="100,100,0">Force + Précision</button>
+      <button class="btn small" data-build="100,0,100">Force + Fortune</button>
+      <button class="btn small" data-build="0,100,100">Précision + Fortune</button>
+      <button class="btn small" data-build="100,50,50">100 / 50 / 50</button>
+      <button class="btn small" data-build="0,0,0">Tout à 0</button>
+    </div>
+    <span class="muted" style="font-size:12px">Remplit les champs ci-dessus (niveau 200, points à 0 ou rendus), puis clique sur « Appliquer ». Paliers à 25, 50 et 100.</span>
     <label class="soft" style="font-size:13px"><input id="test" type="checkbox" checked> Héros de test : caché du classement public</label>
     <button class="btn primary" id="save">Appliquer</button>
     <div class="label" style="color:var(--M);margin-top:4px">Inventaire</div>
@@ -142,7 +151,9 @@ async function loadHero() {
   const r = await fetch(API + '/api/me', { headers: { Authorization: 'Bearer ' + heroToken } });
   if (!r.ok) { $('#hero').textContent = 'Héros introuvable : ouvre le site pour le recréer.'; return; }
   const m = (await r.json()).me;
-  $('#hero').innerHTML = `<b>${m.pseudo}</b> · niveau ${m.level} · ${m.tierName} · ${m.items.length} objets · ${m.eclats.length}/6 Éclats · ${fmt(m.runes)} orbis${m.title ? ` · « ${m.title} »` : ''}`;
+  const T = [['force', [[25, 'Premier sang'], [50, 'Achèvement'], [100, 'Champion']]], ['precision', [[25, 'Œil vif'], [50, 'Frappe nette'], [100, 'Coup de chance']]], ['fortune', [[25, 'Recycleur'], [50, 'Bourse pleine'], [100, 'Main heureuse']]]];
+  const tal = T.flatMap(([k, ps]) => ps.filter(([lv]) => m.stats[k] >= lv).map(([, n]) => n));
+  $('#hero').innerHTML = `<b>${m.pseudo}</b> · niveau ${m.level} · ${m.tierName} · ${m.items.length} objets · ${m.eclats.length}/6 Éclats · ${fmt(m.runes)} orbis${m.title ? ` · « ${m.title} »` : ''}<br><span class="muted" style="font-size:13px">Stats ${m.stats.force} / ${m.stats.precision} / ${m.stats.fortune} · ${m.points} point(s) à placer · Talents : ${tal.length ? tal.join(', ') : 'aucun'}</span>`;
   INIT = { '#lv': m.level, '#pts': m.points, '#sf': m.stats.force, '#sp': m.stats.precision, '#so': m.stats.fortune, '#rs': m.rested, '#orb': m.runes || 0 };
   for (const [id, v] of Object.entries(INIT)) $(id).value = v;
 }
@@ -236,7 +247,9 @@ $('#stats').onclick = async () => {
   const j = await call('/api/admin/stats', 'GET'); if (!j) return;
   const o = j.orbis || { total: 0, max: 0, holders: 0 };
   const cos = (j.cosmetics || []).map((c) => `${c.name} ×${c.n}`).join(', ') || "aucun pour l'instant";
-  status(`${j.players} joueurs au total, ${j.activeThisWeek} actifs cette semaine. Orbis : ${fmt(o.total)} en circulation chez ${fmt(o.holders)} joueur(s), le plus riche en a ${fmt(o.max)}. Titres et cadres achetés : ${cos}.`, true);
+  const t = j.talents || {}; const v = (x) => x || 0;
+  const tal = t.lv200 != null ? ` Talents (joueurs) : Force ${v(t.f25)}/${v(t.f50)}/${v(t.f100)}, Précision ${v(t.p25)}/${v(t.p50)}/${v(t.p100)}, Fortune ${v(t.o25)}/${v(t.o50)}/${v(t.o100)} (paliers 25/50/100) ; ${v(t.lv200)} au niveau 200 ; ${v(t.unspent)} avec des points à placer.` : '';
+  status(`${j.players} joueurs au total, ${j.activeThisWeek} actifs cette semaine. Orbis : ${fmt(o.total)} en circulation chez ${fmt(o.holders)} joueur(s), le plus riche en a ${fmt(o.max)}. Titres et cadres achetés : ${cos}.${tal}`, true);
 };
 
 $('#save').onclick = async () => {
@@ -244,6 +257,11 @@ $('#save').onclick = async () => {
   const j = await call('/api/admin/hero', 'POST', { level: n('#lv'), points: n('#pts'), force: n('#sf'), precision: n('#sp'), fortune: n('#so'), rested: n('#rs'), runes: n('#orb'), test: $('#test').checked }, true);
   if (j) { status(j.message, true); loadHero(); }
 };
+document.querySelectorAll('[data-build]').forEach((b) => b.addEventListener('click', () => {
+  const [f, p, o] = b.dataset.build.split(',').map(Number);
+  $('#lv').value = 200; $('#sf').value = f; $('#sp').value = p; $('#so').value = o; $('#pts').value = Math.max(0, 200 - f - p - o);
+  status('Répartition prête : clique sur « Appliquer ».', true);
+}));
 document.querySelectorAll('[data-items]').forEach((b) => b.addEventListener('click', async () => {
   const j = await call('/api/admin/hero/items', 'POST', { mode: b.dataset.items }, true);
   if (j) { status(j.message, true); loadHero(); }
