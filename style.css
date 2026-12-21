@@ -245,3 +245,25 @@ a.lb-row:hover { background: #1f1f23; } .lb-row.me { background: #1c1c21; }
 .buy.own { border-color: transparent; background: none; color: #5be38a; cursor: default; font-weight: 600; }
 .buy.no { border-color: transparent; background: none; color: var(--muted, #8a8a93); cursor: default; font-weight: 500; }
 @media (max-width: 640px) { .shop-bar { flex-direction: column; align-items: flex-start; gap: 6px; } .buy { font-size: 11px; padding: 3px 4px; } }
+
+/* annonce, récap de combat, cosmétiques */
+.news { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 14px; border: 1px solid #5c4a22; background: linear-gradient(90deg, #241c0d, #1a1712); border-radius: 12px; font-size: 13.5px; line-height: 1.45; }
+.news a { color: #f3dfa6; font-weight: 700; }
+.news-x { margin-left: auto; background: none; border: 0; color: var(--muted, #8a8a93); font-size: 20px; cursor: pointer; padding: 0 4px; }
+.recap { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid #3a3320; border-radius: 12px; background: #17150f; animation: rcIn .35s ease-out; }
+@keyframes rcIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.rc-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; } .rc-h .serif { font-size: 22px; color: var(--L); }
+.rc-l { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #8a8a93); font-weight: 700; }
+.rc-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.rc-s { display: flex; flex-direction: column; min-width: 78px; padding: 8px 10px; border-radius: 10px; background: #1f1d18; }
+.rc-s b { font-size: 17px; } .rc-s span { font-size: 11.5px; color: var(--muted, #8a8a93); }
+.cos-wrap { margin: -4px 0 18px; }
+.cos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; }
+.cos { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 10px; border: 1px solid var(--line, #2a2a30); border-radius: 12px; background: #161619; text-align: center; font-size: 12px; }
+.cos.have { border-color: #5c4a22; }
+.cos.locked { opacity: .6; }
+.cos b { font-size: 11px; color: var(--muted, #8a8a93); font-weight: 600; }
+.cos .buy { align-self: stretch; white-space: normal; }
+.cos-title { font-family: var(--serif, Georgia, serif); color: #f3dfa6; font-size: 14px; font-style: italic; }
+.cos-title.sm { font-size: 12px; }
+.cos-frame { width: 40px; height: 40px; border-radius: 50%; background: #2a2a30; display: block; margin: 2px 0 4px; }
