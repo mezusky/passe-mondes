@@ -92,6 +92,7 @@
       <label class="field">Précision<input id="sp" type="number" min="0" max="100"></label>
       <label class="field">Fortune<input id="so" type="number" min="0" max="100"></label>
       <label class="field">XP de repos (0 à 1500)<input id="rs" type="number" min="0" max="1500"></label>
+      <label class="field">Orbis (0 à 100 000)<input id="orb" type="number" min="0" max="100000"></label>
     </div>
     <label class="soft" style="font-size:13px"><input id="test" type="checkbox" checked> Héros de test : caché du classement public</label>
     <button class="btn primary" id="save">Appliquer</button>
@@ -102,6 +103,11 @@
       <button class="btn small" data-items="eclats">Les 6 Éclats (titre Maître des Mondes)</button>
       <button class="btn small" data-items="no-eclats">Retirer les Éclats</button>
       <button class="btn small" data-items="none">Tout retirer</button>
+    </div>
+    <div class="label" style="color:#e9c25c;margin-top:4px">Comptoir : titres et cadres</div>
+    <div class="row-btn">
+      <button class="btn small" data-items="cosmetics">Tous les titres et cadres</button>
+      <button class="btn small" data-items="no-cosmetics">Retirer titres et cadres</button>
     </div>
     <div class="label" style="color:var(--foudre);margin-top:4px">Combat</div>
     <div class="row-btn"><button class="btn small" id="reset">Recharger mes 30 attaques sur le boss en cours</button></div>
@@ -136,8 +142,8 @@ async function loadHero() {
   const r = await fetch(API + '/api/me', { headers: { Authorization: 'Bearer ' + heroToken } });
   if (!r.ok) { $('#hero').textContent = 'Héros introuvable : ouvre le site pour le recréer.'; return; }
   const m = (await r.json()).me;
-  $('#hero').innerHTML = `<b>${m.pseudo}</b> · niveau ${m.level} · ${m.tierName} · ${m.items.length} objets · ${m.eclats.length}/6 Éclats`;
-  INIT = { '#lv': m.level, '#pts': m.points, '#sf': m.stats.force, '#sp': m.stats.precision, '#so': m.stats.fortune, '#rs': m.rested };
+  $('#hero').innerHTML = `<b>${m.pseudo}</b> · niveau ${m.level} · ${m.tierName} · ${m.items.length} objets · ${m.eclats.length}/6 Éclats · ${fmt(m.runes)} orbis${m.title ? ` · « ${m.title} »` : ''}`;
+  INIT = { '#lv': m.level, '#pts': m.points, '#sf': m.stats.force, '#sp': m.stats.precision, '#so': m.stats.fortune, '#rs': m.rested, '#orb': m.runes || 0 };
   for (const [id, v] of Object.entries(INIT)) $(id).value = v;
 }
 
@@ -226,11 +232,16 @@ $('#mcsave').onclick = async () => { const j = await call('/api/admin/member-cod
 $('#spec').onclick = async () => { if (!confirm('Lancer un boss spécial ?')) return; const j = await call('/api/admin/special', 'POST', {}); if (j) status(j.message, true); };
 $('#endDead').onclick = async () => { if (!confirm('Déclarer le boss vaincu et distribuer le butin ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'dead' }); if (j) status(`Boss vaincu : ${j.rewarded} joueur(s) récompensé(s).`, true); };
 $('#endFled').onclick = async () => { if (!confirm('Faire fuir le boss ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'fled' }); if (j) status('Le boss a fui.', true); };
-$('#stats').onclick = async () => { const j = await call('/api/admin/stats', 'GET'); if (j) status(`${j.players} joueurs au total, ${j.activeThisWeek} actifs cette semaine.`, true); };
+$('#stats').onclick = async () => {
+  const j = await call('/api/admin/stats', 'GET'); if (!j) return;
+  const o = j.orbis || { total: 0, max: 0, holders: 0 };
+  const cos = (j.cosmetics || []).map((c) => `${c.name} ×${c.n}`).join(', ') || "aucun pour l'instant";
+  status(`${j.players} joueurs au total, ${j.activeThisWeek} actifs cette semaine. Orbis : ${fmt(o.total)} en circulation chez ${fmt(o.holders)} joueur(s), le plus riche en a ${fmt(o.max)}. Titres et cadres achetés : ${cos}.`, true);
+};
 
 $('#save').onclick = async () => {
   const n = (id) => ($(id).value === '' || Number($(id).value) === INIT[id] ? undefined : Number($(id).value)); // seulement ce qui a changé
-  const j = await call('/api/admin/hero', 'POST', { level: n('#lv'), points: n('#pts'), force: n('#sf'), precision: n('#sp'), fortune: n('#so'), rested: n('#rs'), test: $('#test').checked }, true);
+  const j = await call('/api/admin/hero', 'POST', { level: n('#lv'), points: n('#pts'), force: n('#sf'), precision: n('#sp'), fortune: n('#so'), rested: n('#rs'), runes: n('#orb'), test: $('#test').checked }, true);
   if (j) { status(j.message, true); loadHero(); }
 };
 document.querySelectorAll('[data-items]').forEach((b) => b.addEventListener('click', async () => {
