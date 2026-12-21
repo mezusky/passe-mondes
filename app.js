@@ -148,7 +148,7 @@
     const b = $('#acct'); if (!b) return;
     if (!ME) { b.className = 'acct guest'; b.innerHTML = '<span>Se connecter</span>'; return; }
     b.className = 'acct';
-    b.innerHTML = `<span class="av-s${frameCls(ME.frame)}" style="${avBg(ME.hero, ME.tier)}"><span class="dot ${isSaved(ME) ? '' : 'warn'}"></span></span><span class="nm">${esc(ME.pseudo)}<small>Niv ${ME.level} · ${isSup(ME) ? '<b style="color:#c9a8ff">♥ +25 % XP</b>' : isSaved(ME) ? 'sauvegardé' : 'non sauvegardé'}</small></span>`;
+    b.innerHTML = `<span class="av-s${frameCls(ME.frame)}" style="${avBg(ME.hero, ME.tier)}"><span class="dot ${isSaved(ME) ? '' : 'warn'}"></span></span><span class="nm">${esc(ME.pseudo)}<small>Niv ${ME.level} · ${isSup(ME) ? '<b style="color:#c9a8ff">♥ +25 % XP</b>' : isSaved(ME) ? 'sauvegardé' : 'non sauvegardé'}</small></span><span class="acct-orb" title="Tes orbis"><span class="orbis" aria-hidden="true"></span><b id="orbn">${fmt(ME.runes || 0)}</b></span>`;
     b.title = (isSaved(ME) ? 'Mon compte' : 'Mon compte : héros pas encore sauvegardé') + (isSup(ME) ? ' · bonus Soutien actif (+25 % d\'XP)' : '');
     b.classList.toggle('sup', isSup(ME));
   }
@@ -224,6 +224,15 @@
   window.addEventListener('hashchange', show);
   // petit bandeau « dernière vidéo » en bas des autres onglets (la grande carte est sur Boss du moment)
   let LATEST = null;
+  // Compteur d'orbis de la pastille : il monte quand le boss tombe
+  function orbCount(from, to, gain) {
+    const n = $('#orbn'); const box = n?.closest('.acct-orb'); if (!n) return;
+    const t0 = performance.now(); const dur = 1100;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur); n.textContent = fmt(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+    box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+    const f = document.createElement('span'); f.className = 'orb-gain'; f.textContent = `+${fmt(gain)}`; box.appendChild(f); setTimeout(() => f.remove(), 1600);
+  }
   // Aide discrète : 3 bulles au tout premier combat, puis plus jamais
   const COACH = [
     'Choisis un élément : <b>Feu</b>, <b>Givre</b> ou <b>Foudre</b>. Tu peux maintenir le bouton pour enchaîner.',
@@ -233,6 +242,7 @@
   let coachStep = 0;
   const coachHtml = () => `<div class="coach" id="coach"><span class="coach-n">${coachStep + 1}/${COACH.length}</span><span class="coach-t">${COACH[coachStep]}</span><button type="button" class="coach-next" id="coachnext">${coachStep < COACH.length - 1 ? 'Suivant' : 'Compris'}</button><button type="button" class="coach-x" id="coachx" aria-label="Fermer l'aide">×</button></div>`;
   document.addEventListener('click', (e) => {
+    if (e.target.closest('#orblooks')) { e.preventDefault(); const b = $('#lkmore'); if (b) b.click(); else $('#looks')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (e.target.closest('#coachx')) { store.set('pm_help_combat', '1'); $('#coach')?.remove(); }
     else if (e.target.closest('#coachnext')) { if (coachStep < COACH.length - 1) { coachStep += 1; const c = $('#coach'); if (c) c.outerHTML = coachHtml(); } else { store.set('pm_help_combat', '1'); $('#coach')?.remove(); } }
   });
@@ -336,7 +346,7 @@
         render();
         showNumbers(r.results || []); myCrits += (r.results || []).filter((x) => x.crit).length;
         if (r.results?.some((x) => x.luck)) toast('Coup de chance : un butin de plus t\'attend si le boss tombe !');
-        if (r.reward) showReward(r.reward);
+        if (r.reward) { showReward(r.reward); if (ME && r.reward.runes) { const from = ME.runes || 0; ME.runes = from + r.reward.runes; orbCount(from, ME.runes, r.reward.runes); } }
         if (r.results?.some((x) => x.discovered)) toast(`Tu as découvert la faiblesse : ${EL[r.results.find((x) => x.discovered).el]} !`);
       } catch (e) { $('#rew') && ($('#rew').innerHTML = `<div class="msg err">${esc(e.message)}</div>`); }
       sending = false;
@@ -532,6 +542,7 @@
       <div style="display:flex;flex-direction:column;gap:12px">
         <div class="hero-frame${FRAME_IMG[m.frame] ? ` fc fc-${FRAME_IMG[m.frame]}` : ''}"><img src="${heroImg(m.hero, m.tier)}" alt="${esc(m.pseudo)}, palier ${esc(m.tierName)}"></div>
         <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div>${m.title ? `<div class="cos-title">« ${esc(m.title)} »</div>` : ''}${title}${m.supporterUntil ? `<div style="margin:4px 0 6px">${own ? `<span class="sup-pill" title="${m.support && m.support.twitch ? 'Abonné Twitch : actif tant que tu es abonné' : `Jusqu'au ${dShort(m.supporterUntil)}`}">♥ Soutien · +25 % d'XP</span>` : '<span class="sup-pill">♥ Soutien</span>'}</div>` : ''}<div class="soft" id="tn">Niveau ${m.level} · ${esc(m.tierName)}</div>
+          ${own ? `<div class="fiche-orb"><span class="orbis" aria-hidden="true"></span><b>${fmt(m.runes || 0)}</b> orbis <span class="muted">·</span> <a href="#butin">Comptoir</a> <span class="muted">·</span> <a href="#" id="orblooks">titres et cadres</a></div>` : ''}
           <div style="margin-top:6px;font-size:13px"><span class="muted">Puissance</span> <b style="color:var(--L);font-size:16px">${fmt(m.power)}</b>${!own && m.rank ? ` <span class="muted">· ${m.rank}<sup>${m.rank === 1 ? 'er' : 'e'}</sup> du classement</span>` : ''}</div></div>
         <div><div class="bar xp"><div style="width:${m.xpNext ? (m.xp / m.xpNext) * 100 : 100}%"></div></div>
           <div class="row" style="font-size:12px;margin-top:6px"><span class="muted">${m.xpNext ? `${fmt(m.xp)} / ${fmt(m.xpNext)} XP` : 'Niveau maximum'}</span><span class="muted">${next ? `${next[m.hero]} au niveau ${next.min}` : 'Palier maximum'}</span></div>
