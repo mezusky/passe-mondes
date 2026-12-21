@@ -251,7 +251,7 @@
       const mechanic = rot ? 'Toutes les 10 min, elle change d\'humeur et de faiblesse. Dès que quelqu\'un la trouve, elle s\'entoure de la couleur de l\'élément.' : b.mechanic;
       const mine = state.mine || { attacks: 0, damage: 0 };
       const ends = alive ? timeLeft(b.endsAt) : b.status === 'dead' ? 'Vaincu !' : 'Il s\'est enfui…';
-      const news = !store.get('pm_news_orbis') ? `<div class="news" id="news"><span class="orbis big" aria-hidden="true"></span><div><b>Nouveau : les Orbis !</b> <span class="soft">Gagne-les en combattant (jusqu'à 30 par boss) et dépense-les au <a href="#butin">Comptoir des Mondes</a> : objets, titres et cadres.</span></div><button class="news-x" id="newsx" aria-label="Fermer">×</button></div>` : '';
+      const news = !store.get('pm_news_orbis') ? `<div class="news" id="news"><span class="orbis big" aria-hidden="true"></span><div><b>Nouveau : les Orbis !</b> <span class="soft">Gagne-les en combattant (jusqu'à 30 par boss) et dépense-les en objets au <a href="#butin">Comptoir des Mondes</a>, ou en titres et cadres sur ta fiche.</span></div><button class="news-x" id="newsx" aria-label="Fermer">×</button></div>` : '';
       app.innerHTML = `${news}
       <div class="fight">
         <section class="card boss-card" aria-label="Boss du moment">
@@ -368,6 +368,25 @@
   }
 
   // ---------------- fiche ----------------
+  // Apparence (titres et cadres) : achat et port, sur Ma fiche
+  const looksHtml = (shop) => {
+    const list = shop?.cosmetics || []; if (!list.length) return '';
+    const card = (c) => {
+      const worn = c.key === shop.title || c.key === shop.frame;
+      const act = c.owned ? (worn ? `<button class="buy own" data-unequip="${c.type}">✓ Porté · retirer</button>` : `<button class="buy" data-equip="${c.key}" data-slot="${c.type}">Porter</button>`)
+        : c.unlocked ? `<button class="buy" data-cbuy="${c.key}" ${shop.runes < c.price ? 'disabled' : ''}><span class="orbis" aria-hidden="true"></span> ${c.price}</button>`
+        : `<span class="buy no">🔒 ${esc(c.reqText)}</span>`;
+      const look = c.type === 'frame' ? (FRAME_IMG[c.key] ? `<span class="cos-frame${frameCls(c.key)}"></span>` : `<span class="cos-frame" style="box-shadow:0 0 0 3px ${c.color},0 0 12px ${c.color}88"></span>`) : `<span class="cos-title">« ${esc(c.name)} »</span>`;
+      return `<div class="cos ${c.owned ? 'have' : ''} ${c.unlocked || c.owned ? '' : 'locked'}">${look}${c.type === 'frame' ? `<b>${esc(c.name)}</b>` : ''}${act}</div>`;
+    };
+    const mine = (t) => list.filter((c) => c.type === t).sort((a, b) => (b.owned - a.owned) || ((b.unlocked ? 1 : 0) - (a.unlocked ? 1 : 0)));
+    return `<div class="row"><div class="label" style="color:#f3dfa6">Apparence</div><div style="font-size:13px"><span class="orbis" aria-hidden="true"></span> <b>${fmt(shop.runes)}</b> <span class="muted">orbis</span></div></div>
+      <p class="muted" style="font-size:12px;margin:6px 0 10px">Rien qui change le combat : juste du style, visible sur ta fiche et dans le classement.</p>
+      <div id="looksmsg"></div>
+      <div class="label" style="font-size:10px;margin-bottom:6px">Cadres</div><div class="cos-grid">${mine('frame').map(card).join('')}</div>
+      <div class="label" style="font-size:10px;margin:12px 0 6px">Titres</div><div class="cos-grid">${mine('title').map(card).join('')}</div>`;
+  };
+
   async function viewSheet() {
     if (!ME) {
       app.innerHTML = `<div class="card" style="padding:24px;display:flex;flex-direction:column;gap:14px;max-width:560px">
@@ -399,6 +418,20 @@
       const tn = DATA.tiers[m.tier][hero]; $('#tn').textContent = `Niveau ${m.level} · ${tn}`;
       try { await api('/api/me/profile', { method: 'POST', body: { hero } }); } catch (e) { hero = prev; toast(e.message); show(); }
     }));
+    (async () => {
+      const box = $('#looks'); if (!box) return;
+      let shop; try { shop = await api('/api/shop'); } catch { box.remove(); return; }
+      if (!$('#looks')) return;
+      box.innerHTML = looksHtml(shop) || ''; if (!box.innerHTML) { box.remove(); return; }
+      const cos = async (body, msg) => {
+        const y = window.scrollY;
+        try { await api('/api/shop/cosmetic', { method: 'POST', body }); await loadMe(); paintAcct(); if (msg) toast(msg); await viewSheet(); window.scrollTo(0, y); }
+        catch (e) { $('#looksmsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+      };
+      box.querySelectorAll('[data-cbuy]').forEach((b) => b.addEventListener('click', () => { const c = shop.cosmetics.find((x) => x.key === b.dataset.cbuy); if (confirm(`Acheter « ${c.name} » pour ${c.price} orbis ? Tu le porteras tout de suite.`)) { b.disabled = true; cos({ buy: c.key }, `« ${c.name} » est à toi.`); } }));
+      box.querySelectorAll('[data-equip]').forEach((b) => b.addEventListener('click', () => cos({ slot: b.dataset.slot, equip: b.dataset.equip })));
+      box.querySelectorAll('[data-unequip]').forEach((b) => b.addEventListener('click', () => cos({ slot: b.dataset.unequip, equip: null })));
+    })();
     $('#psedit')?.addEventListener('click', () => { $('#psview').hidden = true; $('#psform').hidden = false; const i = $('#ps'); i.focus(); i.select(); });
     $('#pscancel')?.addEventListener('click', () => { $('#ps').value = m.pseudo; $('#psform').hidden = true; $('#psview').hidden = false; });
     $('#sv')?.addEventListener('click', async () => {
@@ -458,6 +491,7 @@
           <div class="grid-slots" style="margin-top:12px">${DATA.slots.map(slot).join('')}</div></div>
         <div class="card acc" style="--acc:var(--feu);padding:16px 18px"><div class="row"><div class="label">Statistiques</div><div style="font-size:13px">${own ? (m.points ? `<b style="color:var(--L)">${m.points} point${m.points > 1 ? 's' : ''} à placer</b>` : '<span class="muted">1 point par niveau</span>') : ''}</div></div>
           ${[['force', 'Force', '+1 % de dégâts par point'], ['precision', 'Précision', '+0,2 % de critique par point'], ['fortune', 'Fortune', '+0,2 % de butin par point']].map(([k, n, d]) => `<div class="stat" style="margin-top:10px"><b>${n}</b><span class="muted" style="font-size:12px">${d}</span><span class="v" style="color:${{ force: 'var(--feu)', precision: 'var(--givre)', fortune: 'var(--L)' }[k]}">${m.stats[k]}</span>${steps(k)}</div>`).join('')}</div>
+        ${own ? '<div class="card acc" id="looks" style="--acc:#e9c25c;padding:16px 18px"><div class="muted" style="font-size:13px">Chargement de ton apparence…</div></div>' : ''}
         <div class="card acc" style="--acc:var(--M);padding:16px 18px"><div class="row"><div class="label">Éclats d'Infini</div><div class="muted" style="font-size:12px">${m.eclats.length} / 6${m.eclats.length === 6 ? ' · Cœur des Mondes réuni' : ''}</div></div>
           ${m.eclats.length === 6 ? `<div style="text-align:center;margin-top:10px"><img src="img/objets/coeur_des_mondes.webp" alt="Le Cœur des Mondes" style="width:170px;height:170px;object-fit:contain"><div class="serif" style="font-size:16px">Le Cœur des Mondes</div></div>` : ''}
           <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => { const on = m.eclats.includes(k); return `<div class="gem ${on ? '' : 'off'}" ${tipA(eclatTip(k, on))}><img src="${itemImg(k)}" alt=""><span style="color:${on ? e.color : 'var(--muted)'};font-weight:700">${on ? esc(e.name) : '???'}</span></div>`; }).join('')}</div></div>
@@ -528,20 +562,6 @@
     if (ME) { try { shop = await api('/api/shop'); } catch { shop = null; } }
     const sale = new Map((shop?.items || []).map((x) => [x.key, x]));
     const fought = new Set(shop?.fought || []);
-    const cosmeticsBlock = () => {
-      const list = shop?.cosmetics || []; if (!list.length) return '';
-      const card = (c) => {
-        const worn = c.key === shop.title || c.key === shop.frame;
-        const act = c.owned ? (worn ? `<button class="buy own" data-unequip="${c.type}">✓ Porté · retirer</button>` : `<button class="buy" data-equip="${c.key}" data-slot="${c.type}">Porter</button>`)
-          : c.unlocked ? `<button class="buy" data-cbuy="${c.key}" ${shop.runes < c.price ? 'disabled' : ''}><span class="orbis" aria-hidden="true"></span> ${c.price}</button>`
-          : `<span class="buy no">🔒 ${esc(c.reqText)}</span>`;
-        const look = c.type === 'frame' ? (FRAME_IMG[c.key] ? `<span class="cos-frame${frameCls(c.key)}"></span>` : `<span class="cos-frame" style="box-shadow:0 0 0 3px ${c.color},0 0 12px ${c.color}88"></span>`) : `<span class="cos-title">« ${esc(c.name)} »</span>`;
-        return `<div class="cos ${c.owned ? 'have' : ''} ${c.unlocked || c.owned ? '' : 'locked'}">${look}<b>${c.type === 'frame' ? esc(c.name) : 'Titre'}</b>${act}</div>`;
-      };
-      return `<div class="cos-wrap"><div class="loot-sec"><h2 style="color:#f3dfa6">Titres et cadres</h2><p class="muted">Rien qui change le combat : juste du style, visible sur ta fiche et dans le classement.</p></div>
-        <div class="cos-grid">${list.filter((c) => c.type === 'title').map(card).join('')}</div>
-        <div class="cos-grid" style="margin-top:10px">${list.filter((c) => c.type === 'frame').map(card).join('')}</div></div>`;
-    };
     const price = (k, it) => {
       if (!shop) return '';
       const x = sale.get(k);
@@ -554,10 +574,9 @@
     for (const [k, it] of Object.entries(DATA.items)) (byBoss[it.boss] = byBoss[it.boss] || []).push([k, it]);
     const order = { C: 0, R: 1, E: 2, L: 3 };
     app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--L)">Le butin</h1><p class="soft" style="margin:0 0 14px">Ce que tu peux gagner sur les boss, et ce que tu peux t'offrir avec tes orbis.</p>
-      ${shop ? `<div class="card shop-bar"><span class="merchant" role="img" aria-label="Le marchand du Comptoir, un raton laveur encapuchonné qui montre une pièce Orbis"></span><div class="shop-txt"><div class="shop-h"><span class="serif">Le Comptoir des Mondes</span><span class="shop-n"><b>${fmt(shop.runes)}</b> orbis</span></div><span class="muted">Les Orbis, la seule monnaie qui passe d'un monde à l'autre. Tu en gagnes à chaque boss (jusqu'à 30) et quand un objet tombe en double. Ils achètent les communs, rares et épiques des boss que tu as déjà combattus ; les objets signature et les Éclats restent du butin.</span></div></div><div id="shopmsg"></div>` : ''}
+      ${shop ? `<div class="card shop-bar"><span class="merchant" role="img" aria-label="Le marchand du Comptoir, un raton laveur encapuchonné qui montre une pièce Orbis"></span><div class="shop-txt"><div class="shop-h"><span class="serif">Le Comptoir des Mondes</span><span class="shop-n"><b>${fmt(shop.runes)}</b> orbis</span></div><span class="muted">Les Orbis, la seule monnaie qui passe d'un monde à l'autre. Tu en gagnes à chaque boss (jusqu'à 30) et quand un objet tombe en double. Ils achètent les communs, rares et épiques des boss que tu as déjà combattus ; les objets signature et les Éclats restent du butin. Les titres et cadres t'attendent sur <a href="#fiche">ta fiche</a>.</span></div></div><div id="shopmsg"></div>` : ''}
       <div class="loot-sec"><h2 style="color:var(--text)">Objets des boss</h2><p class="muted">Par boss : 3 communs, 2 rares, 1 épique et son objet signature, garanti à ta 30ᵉ participation contre lui (dès 10 attaques, victoire ou non).</p></div>
       ${Object.entries(byBoss).map(([bk, list]) => `<div class="loot-row"><div class="lname serif" style="display:flex;flex-direction:column;justify-content:center;font-size:16px">${esc(DATA.bosses[bk].name)}${shop && !fought.has(bk) && !DATA.bosses[bk].special ? '<small class="muted" style="font-family:var(--sans,inherit);font-size:11px;margin-top:4px">Combats-le pour débloquer ses objets au Comptoir</small>' : ''}</div>${list.sort((a, b) => order[a[1].rarity] - order[b[1].rarity]).map(([k, it]) => `<div class="it" style="border-top-color:var(--${it.rarity})" ${tipA(itemTip(k))}><img class="ico" src="${itemImg(k)}" alt="" loading="lazy"><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span>${price(k, it)}</div>`).join('')}</div>`).join('')}
-      ${shop ? cosmeticsBlock() : ''}
       <div class="card" style="padding:16px 18px;margin-top:8px"><div class="row"><span class="serif" style="font-size:20px">Les Éclats d'Infini</span><span class="muted" style="font-size:12px">Mythiques · 0,25 % par boss battu (1 % sur Krakâlin) · un garanti toutes les 300 participations</span></div>
         <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => `<div class="gem" ${tipA(eclatTip(k))}><img src="${itemImg(k)}" alt=""><b style="color:${e.color}">${esc(e.name)}</b><span class="muted" style="font-size:11px">${esc(e.effect)}</span></div>`).join('')}</div></div>
       <div class="card" style="padding:16px 18px;margin-top:18px"><div class="label" style="color:var(--E)">Derniers butins rares</div><ul class="feed" style="padding-left:18px;margin:10px 0 0">${feed.map((f) => { const d = DATA.items[f.item_key] || DATA.eclats[f.item_key]; const r = DATA.items[f.item_key]?.rarity || 'M'; return `<li><b>${esc(f.pseudo)}</b> a obtenu <span style="color:var(--${r});font-weight:700">${esc(d?.name)}</span> <span class="muted">sur ${esc(DATA.bosses[f.boss_kind]?.name)}</span></li>`; }).join('') || '<li class="muted">Rien encore : à toi de jouer.</li>'}</ul></div>`;
@@ -568,10 +587,6 @@
       try { await api('/api/shop', { method: 'POST', body: { key: k } }); await loadMe(); toast(`${it.name} rejoint ta collection.`); await viewLoot(); }
       catch (e) { $('#shopmsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; b.disabled = false; }
     }));
-    const cos = async (body, msg) => { try { await api('/api/shop/cosmetic', { method: 'POST', body }); await loadMe(); paintAcct(); if (msg) toast(msg); await viewLoot(); } catch (e) { $('#shopmsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; } };
-    app.querySelectorAll('[data-cbuy]').forEach((b) => b.addEventListener('click', () => { const c = shop.cosmetics.find((x) => x.key === b.dataset.cbuy); if (confirm(`Acheter « ${c.name} » pour ${c.price} orbis ? Tu le porteras tout de suite.`)) { b.disabled = true; cos({ buy: c.key }, `« ${c.name} » est à toi.`); } }));
-    app.querySelectorAll('[data-equip]').forEach((b) => b.addEventListener('click', () => cos({ slot: b.dataset.slot, equip: b.dataset.equip })));
-    app.querySelectorAll('[data-unequip]').forEach((b) => b.addEventListener('click', () => cos({ slot: b.dataset.unequip, equip: null })));
   }
 
   // ---------------- classement ----------------
