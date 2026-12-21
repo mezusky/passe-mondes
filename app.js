@@ -506,7 +506,7 @@
       { k: 'precision', n: 'Précision', c: 'var(--givre)', img: 'prec', base: '+0,4 % de critique par point.', p: [
         [25, 'Œil vif', 'Ton premier coup sur la bonne faiblesse est toujours critique.'],
         [50, 'Frappe nette', 'Tes critiques font ×2,5 et rapportent 1 orbis chacun.'],
-        [100, 'Coup de chance', 'Chaque critique a 5 % de chance de te donner un butin de plus si le boss tombe.']] },
+        [100, 'Coup de chance', 'Chaque critique a 3 % de chance de te donner un butin de plus si le boss tombe.']] },
       { k: 'fortune', n: 'Fortune', c: 'var(--L)', img: 'fort', base: 'Butin plus rare à chaque point.', p: [
         [25, 'Recycleur', 'Tes doublons rapportent 50 % d\'orbis en plus.'],
         [50, 'Bourse pleine', '+10 % sur tous tes orbis.'],
@@ -545,7 +545,7 @@
             <div class="pbase">${t.base}</div><div class="pbar"><i style="width:${v}%"></i></div>
             ${steps(t.k) ? `<div class="pbtns">${steps(t.k)}</div>` : ''}
             <div class="steps">${t.p.map(([lv, name, txt], i) => `<div class="pst ${v >= lv ? 'on' : 'off'}"><img src="img/medaille-${t.img}-${lv}.webp" alt="" loading="lazy"><div class="pt"><b>${name}<span>${lv}</span></b><small>${txt}</small></div></div>`).join('')}</div></div>`; }).join('')}</div>
-          <div class="tfoot"><span class="muted">199 points au maximum : seules deux voies peuvent atteindre 100.</span>
+          <div class="tfoot"><span class="muted">200 points au niveau 200 : deux voies à 100, ou une à 100 et deux à 50.</span>
           ${own && (m.stats.force + m.stats.precision + m.stats.fortune) ? `<span class="respec"><button type="button" class="lnk" id="respec">Redistribuer mes points</button><span class="muted">${m.respecCost ? `${m.respecCost} orbis` : 'gratuit'}</span></span>` : ''}</div></div>
         <div class="card acc" style="--acc:var(--M);padding:16px 18px"><div class="row"><div class="label">Éclats d'Infini</div><div class="muted" style="font-size:12px">${m.eclats.length} / 6${m.eclats.length === 6 ? ' · Cœur des Mondes réuni' : ''}</div></div>
           ${m.eclats.length === 6 ? `<div style="text-align:center;margin-top:10px"><img src="img/objets/coeur_des_mondes.webp" alt="Le Cœur des Mondes" style="width:170px;height:170px;object-fit:contain"><div class="serif" style="font-size:16px">Le Cœur des Mondes</div></div>` : ''}
