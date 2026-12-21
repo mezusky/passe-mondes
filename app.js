@@ -251,7 +251,8 @@
       const mechanic = rot ? 'Toutes les 10 min, elle change d\'humeur et de faiblesse. Dès que quelqu\'un la trouve, elle s\'entoure de la couleur de l\'élément.' : b.mechanic;
       const mine = state.mine || { attacks: 0, damage: 0 };
       const ends = alive ? timeLeft(b.endsAt) : b.status === 'dead' ? 'Vaincu !' : 'Il s\'est enfui…';
-      const news = !store.get('pm_news_orbis') ? `<div class="news" id="news"><span class="orbis big" aria-hidden="true"></span><div><b>Nouveau : les Orbis !</b> <span class="soft">Gagne-les en combattant (à chaque boss) et dépense-les en objets au <a href="#butin">Comptoir des Mondes</a>, ou en titres et cadres sur ta fiche.</span></div><button class="news-x" id="newsx" aria-label="Fermer">×</button></div>` : '';
+      const newsOrbis = !store.get('pm_news_orbis') ? `<div class="news" id="news" data-k="pm_news_orbis"><span class="orbis big" aria-hidden="true"></span><div><b>Nouveau : les Orbis !</b> <span class="soft">Gagne-les en combattant (à chaque boss) et dépense-les en objets au <a href="#butin">Comptoir des Mondes</a>, ou en titres et cadres sur ta fiche.</span></div><button class="news-x" id="newsx" aria-label="Fermer">×</button></div>` : '';
+      const news = !store.get('pm_news_talents') ? `<div class="news" id="news" data-k="pm_news_talents"><img class="news-ico" src="img/medaille-force-100.webp" alt=""><div><b>Nouveau : les talents !</b> <span class="soft">À 25, 50 et 100 points dans une stat, tu débloques un talent : Champion, Coup de chance, Main heureuse… Choisis tes deux voies sur <a href="#fiche">ta fiche</a>. Redistribution gratuite offerte à tous.</span></div><button class="news-x" id="newsx" aria-label="Fermer">×</button></div>` : newsOrbis;
       app.innerHTML = `${news}
       <div class="fight">
         <section class="card boss-card" aria-label="Boss du moment">
@@ -355,7 +356,7 @@
     }
     const onKey = (e) => { const k = { 1: 'feu', 2: 'givre', 3: 'foudre' }[e.key]; if (k && state.boss?.status === 'active') attack(k); };
     document.addEventListener('keydown', onKey);
-    app.addEventListener('click', (e) => { if (e.target.closest('#newsx')) { store.set('pm_news_orbis', '1'); $('#news')?.remove(); } else if (e.target.closest('#news a')) store.set('pm_news_orbis', '1'); });
+    app.addEventListener('click', (e) => { const nw = $('#news'); if (e.target.closest('#newsx')) { nw && store.set(nw.dataset.k, '1'); nw?.remove(); } else if (e.target.closest('#news a') && nw) store.set(nw.dataset.k, '1'); });
     render();
     const iFlush = setInterval(flush, 3000);
     const iPoll = setInterval(async () => { if (!queue.length && !sending) { try { const s = await api('/api/boss'); state = s; render(); } catch { /* */ } } }, 15000);
