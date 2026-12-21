@@ -470,6 +470,11 @@
       try { await api('/api/me/profile', { method: 'POST', body: { pseudo: v } }); await loadMe(); toast('Pseudo validé.'); show(); } catch (e) { toast(e.message); }
     });
     app.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openPicker(b, m); }));
+    $('#respec')?.addEventListener('click', async () => {
+      const n = m.stats.force + m.stats.precision + m.stats.fortune; const cost = m.respecCost || 0;
+      if (!confirm(`Remettre Force, Précision et Fortune à 0 ? Tes ${n} points reviennent à placer.${cost ? ` Coût : ${cost} orbis.` : ' Cette première fois est gratuite (ensuite 100 orbis).'}`)) return;
+      try { await api('/api/me/respec', { method: 'POST' }); await loadMe(); paintAcct(); toast(`${n} points à replacer.`); show(); } catch (e) { toast(e.message); }
+    });
     app.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', async () => { try { await api('/api/me/stats', { method: 'POST', body: { [b.dataset.st]: Number(b.dataset.n) } }); show(); } catch (e) { toast(e.message); } }));
     $('#copyrc')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(token); toast('Code de récupération copié : garde-le en lieu sûr, il donne accès à ton héros.'); } catch { openAcct(true); } });
     $('#savenow')?.addEventListener('click', (e) => { e.stopPropagation(); window.scrollTo(0, 0); openAcct(true); });
@@ -520,7 +525,8 @@
         <div class="card acc" style="--acc:var(--L);padding:16px 18px"><div class="row"><div class="label">Équipement</div><div class="muted" style="font-size:12px">${esc(bonusTxt(m.bonus))}</div></div>
           <div class="grid-slots" style="margin-top:12px">${DATA.slots.map(slot).join('')}</div></div>
         <div class="card acc" style="--acc:var(--feu);padding:16px 18px"><div class="row"><div class="label">Statistiques</div><div style="font-size:13px">${own ? (m.points ? `<b style="color:var(--L)">${m.points} point${m.points > 1 ? 's' : ''} à placer</b>` : '<span class="muted">1 point par niveau</span>') : ''}</div></div>
-          ${[['force', 'Force', '+1 % de dégâts par point'], ['precision', 'Précision', '+0,2 % de critique par point'], ['fortune', 'Fortune', '+0,2 % de butin par point']].map(([k, n, d]) => `<div class="stat" style="margin-top:10px"><b>${n}</b><span class="muted" style="font-size:12px">${d}</span><span class="v" style="color:${{ force: 'var(--feu)', precision: 'var(--givre)', fortune: 'var(--L)' }[k]}">${m.stats[k]}</span>${steps(k)}</div>`).join('')}</div>
+          ${[['force', 'Force', '+1 % de dégâts par point'], ['precision', 'Précision', '+0,2 % de critique par point'], ['fortune', 'Fortune', '+0,2 % de butin par point']].map(([k, n, d]) => `<div class="stat" style="margin-top:10px"><b>${n}</b><span class="muted" style="font-size:12px">${d}</span><span class="v" style="color:${{ force: 'var(--feu)', precision: 'var(--givre)', fortune: 'var(--L)' }[k]}">${m.stats[k]}</span>${steps(k)}</div>`).join('')}
+          ${own && (m.stats.force + m.stats.precision + m.stats.fortune) ? `<div class="respec"><button type="button" class="lnk" id="respec">Redistribuer mes points</button><span class="muted">${m.respecCost ? `${m.respecCost} orbis` : 'gratuit la première fois'}</span></div>` : ''}</div>
         <div class="card acc" style="--acc:var(--M);padding:16px 18px"><div class="row"><div class="label">Éclats d'Infini</div><div class="muted" style="font-size:12px">${m.eclats.length} / 6${m.eclats.length === 6 ? ' · Cœur des Mondes réuni' : ''}</div></div>
           ${m.eclats.length === 6 ? `<div style="text-align:center;margin-top:10px"><img src="img/objets/coeur_des_mondes.webp" alt="Le Cœur des Mondes" style="width:170px;height:170px;object-fit:contain"><div class="serif" style="font-size:16px">Le Cœur des Mondes</div></div>` : ''}
           <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => { const on = m.eclats.includes(k); return `<div class="gem ${on ? '' : 'off'}" ${tipA(eclatTip(k, on))}><img src="${itemImg(k)}" alt=""><span style="color:${on ? e.color : 'var(--muted)'};font-weight:700">${on ? esc(e.name) : '???'}</span></div>`; }).join('')}</div></div>
