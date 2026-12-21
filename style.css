@@ -257,7 +257,7 @@ a.lb-row:hover { background: #1f1f23; } .lb-row.me { background: #1c1c21; }
 .rc-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .rc-s { display: flex; flex-direction: column; min-width: 78px; padding: 8px 10px; border-radius: 10px; background: #1f1d18; }
 .rc-s b { font-size: 17px; } .rc-s span { font-size: 11.5px; color: var(--muted, #8a8a93); }
-.cos-wrap { margin: -4px 0 18px; }
+.cos-wrap { margin: 18px 0 18px; }
 .cos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; }
 .cos { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 10px; border: 1px solid var(--line, #2a2a30); border-radius: 12px; background: #161619; text-align: center; font-size: 12px; }
 .cos.have { border-color: #5c4a22; }
@@ -267,3 +267,5 @@ a.lb-row:hover { background: #1f1f23; } .lb-row.me { background: #1c1c21; }
 .cos-title { font-family: var(--serif, Georgia, serif); color: #f3dfa6; font-size: 14px; font-style: italic; }
 .cos-title.sm { font-size: 12px; }
 .cos-frame { width: 40px; height: 40px; border-radius: 50%; background: #2a2a30; display: block; margin: 2px 0 4px; }
+
+.loot-sec { margin: 22px 0 10px; } .loot-sec h2 { font-family: var(--serif, Georgia, serif); font-size: 20px; margin: 0 0 2px; font-weight: 600; } .loot-sec p { margin: 0; font-size: 13px; }
