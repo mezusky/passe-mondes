@@ -224,6 +224,19 @@
   window.addEventListener('hashchange', show);
   // petit bandeau « dernière vidéo » en bas des autres onglets (la grande carte est sur Boss du moment)
   let LATEST = null;
+  // Aide discrète : 3 bulles au tout premier combat, puis plus jamais
+  const COACH = [
+    'Choisis un élément : <b>Feu</b>, <b>Givre</b> ou <b>Foudre</b>. Tu peux maintenir le bouton pour enchaîner.',
+    'Trouve la <b>faiblesse</b> du boss : le bon élément fait <b>×3</b>. Attention, certains éléments le soignent.',
+    'Fais au moins <b>10 attaques</b> : si le boss tombe, tu gagnes de l\'XP, des orbis et un objet.',
+  ];
+  let coachStep = 0;
+  const coachHtml = () => `<div class="coach" id="coach"><span class="coach-n">${coachStep + 1}/${COACH.length}</span><span class="coach-t">${COACH[coachStep]}</span><button type="button" class="coach-next" id="coachnext">${coachStep < COACH.length - 1 ? 'Suivant' : 'Compris'}</button><button type="button" class="coach-x" id="coachx" aria-label="Fermer l'aide">×</button></div>`;
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#coachx')) { store.set('pm_help_combat', '1'); $('#coach')?.remove(); }
+    else if (e.target.closest('#coachnext')) { if (coachStep < COACH.length - 1) { coachStep += 1; const c = $('#coach'); if (c) c.outerHTML = coachHtml(); } else { store.set('pm_help_combat', '1'); $('#coach')?.remove(); } }
+  });
+  const hint = (txt) => `<span class="hint" ${tipA(txt)} tabindex="0" role="button" aria-label="Aide">?</span>`;
   async function paintVidStrip(on) {
     let el = $('#vidstrip');
     if (!on) { el?.remove(); return; }
@@ -270,6 +283,8 @@
             <div class="bar"><div style="width:${pct}%"></div></div>
             <div class="row" style="font-size:12px"><span class="muted">${fmt(b.hp)} / ${fmt(b.hpMax)} PV</span><span>Faiblesse : ${weakRow}</span></div>
             ${b.guardHp > 0 ? `<div class="label" style="color:var(--givre)">Gardes à abattre d'abord : ${fmt(b.guardHp)} PV</div>` : ''}
+            ${alive && !store.get('pm_help_combat') && !mine.attacks ? coachHtml() : ''}
+            ${alive && mine.attacks && !store.get('pm_help_combat') ? (store.set('pm_help_combat', '1'), '') : ''}
             ${alive ? `<div class="attacks">${['feu', 'givre', 'foudre'].map((e, i) => `<button class="atk ${e}" data-el="${e}" type="button">${EL[e]}<kbd>${i + 1}</kbd><span class="cd"></span></button>`).join('')}</div>
             <div class="row" style="font-size:13px"><span class="muted">Tes attaques comptées : <b style="color:var(--text)">${mine.attacks}</b> / ${DATA.rules.attackCap} · dégâts : ${fmt(mine.damage)}</span>${b.heals ? `<span style="color:#5be38a">Attention : ${EL[b.heals]} le soigne</span>` : ''}</div>`
             : `<div class="msg">${b.status === 'dead' ? 'Le boss est tombé ! L\'XP et le butin ont été distribués : regarde ta fiche.' : 'Le boss s\'est enfui. Tu gardes l\'XP de participation, ton effort compte pour son objet garanti, et il reviendra blessé.'}</div>`}
@@ -540,14 +555,14 @@
         ${exploits}
         <div class="card acc" style="--acc:var(--L);padding:16px 18px"><div class="row"><div class="label">Équipement</div><div class="muted" style="font-size:12px">${esc(bonusTxt(m.bonus))}</div></div>
           <div class="grid-slots" style="margin-top:12px">${DATA.slots.map(slot).join('')}</div></div>
-        <div class="card acc talents" style="--acc:var(--feu);padding:16px 18px"><div class="row"><div class="label">Talents</div><div style="font-size:13px">${own ? (m.points ? `<b style="color:var(--L)">${m.points} point${m.points > 1 ? 's' : ''} à placer</b>` : '<span class="muted">1 point par niveau</span>') : ''}</div></div>
+        <div class="card acc talents" style="--acc:var(--feu);padding:16px 18px"><div class="row"><div class="label">Talents ${hint("Chaque niveau te donne 1 point. À 25, 50 et 100 points dans une stat, tu débloques un talent. 200 points au niveau 200 : deux voies à 100, ou une à 100 et deux à 50. Tu peux redistribuer tes points (la première fois est gratuite).")}</div><div style="font-size:13px">${own ? (m.points ? `<b style="color:var(--L)">${m.points} point${m.points > 1 ? 's' : ''} à placer</b>` : '<span class="muted">1 point par niveau</span>') : ''}</div></div>
           <div class="tree">${TALENTS.map((t) => { const v = m.stats[t.k]; return `<div class="path" style="--c:${t.c}"><div class="ph"><span class="n">${t.n}</span><span class="v">${v}</span></div>
             <div class="pbase">${t.base}</div><div class="pbar"><i style="width:${v}%"></i></div>
             ${steps(t.k) ? `<div class="pbtns">${steps(t.k)}</div>` : ''}
             <div class="steps">${t.p.map(([lv, name, txt], i) => `<div class="pst ${v >= lv ? 'on' : 'off'}"><img src="img/medaille-${t.img}-${lv}.webp" alt="" loading="lazy"><div class="pt"><b>${name}<span>${lv}</span></b><small>${txt}</small></div></div>`).join('')}</div></div>`; }).join('')}</div>
           <div class="tfoot"><span class="muted">200 points au niveau 200 : deux voies à 100, ou une à 100 et deux à 50.</span>
           ${own && (m.stats.force + m.stats.precision + m.stats.fortune) ? `<span class="respec"><button type="button" class="lnk" id="respec">Redistribuer mes points</button><span class="muted">${m.respecCost ? `${m.respecCost} orbis` : 'gratuit'}</span></span>` : ''}</div></div>
-        <div class="card acc" style="--acc:var(--M);padding:16px 18px"><div class="row"><div class="label">Éclats d'Infini</div><div class="muted" style="font-size:12px">${m.eclats.length} / 6${m.eclats.length === 6 ? ' · Cœur des Mondes réuni' : ''}</div></div>
+        <div class="card acc" style="--acc:var(--M);padding:16px 18px"><div class="row"><div class="label">Éclats d'Infini ${hint("6 pierres mythiques, chacune avec un pouvoir unique. Elles tombent très rarement sur un boss vaincu, et une est garantie au bout de 300 boss sans en avoir eu. Les 6 réunies forment le Cœur des Mondes.")}</div><div class="muted" style="font-size:12px">${m.eclats.length} / 6${m.eclats.length === 6 ? ' · Cœur des Mondes réuni' : ''}</div></div>
           ${m.eclats.length === 6 ? `<div style="text-align:center;margin-top:10px"><img src="img/objets/coeur_des_mondes.webp" alt="Le Cœur des Mondes" style="width:170px;height:170px;object-fit:contain"><div class="serif" style="font-size:16px">Le Cœur des Mondes</div></div>` : ''}
           <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => { const on = m.eclats.includes(k); return `<div class="gem ${on ? '' : 'off'}" ${tipA(eclatTip(k, on))}><img src="${itemImg(k)}" alt=""><span style="color:${on ? e.color : 'var(--muted)'};font-weight:700">${on ? esc(e.name) : '???'}</span></div>`; }).join('')}</div></div>
         <div class="card acc" style="--acc:var(--R);padding:16px 18px"><div class="row"><div class="label">${own ? 'Ma collection' : 'Collection'} · ${m.items.length} objet${m.items.length > 1 ? 's' : ''}</div><div style="font-size:12px">${counts.map(([r, n]) => `<span style="color:var(--${r})">${n} ${RPLUR[r]}${n > 1 ? 's' : ''}</span>`).join(' <span class="muted">·</span> ')}</div></div>
@@ -629,7 +644,7 @@
     for (const [k, it] of Object.entries(DATA.items)) (byBoss[it.boss] = byBoss[it.boss] || []).push([k, it]);
     const order = { C: 0, R: 1, E: 2, L: 3 };
     app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--L)">Le butin</h1><p class="soft" style="margin:0 0 14px">Ce que tu peux gagner sur les boss, et ce que tu peux t'offrir avec tes orbis.</p>
-      ${shop ? `<div class="card shop-bar"><span class="merchant" role="img" aria-label="Le marchand du Comptoir, un raton laveur encapuchonné qui montre une pièce Orbis"></span><div class="shop-txt"><div class="shop-h"><span class="serif">Le Comptoir des Mondes</span><span class="shop-n"><b>${fmt(shop.runes)}</b> orbis</span></div><span class="muted">Les Orbis, la seule monnaie qui passe d'un monde à l'autre. Tu en gagnes à chaque boss (davantage si tu tapes fort, et avec certains talents) et quand un objet tombe en double. Ils achètent les communs, rares et épiques des boss que tu as déjà combattus ; les objets signature et les Éclats restent du butin. Les titres et cadres t'attendent sur <a href="#fiche">ta fiche</a>.</span></div></div><div id="shopmsg"></div>` : ''}
+      ${shop ? `<div class="card shop-bar"><span class="merchant" role="img" aria-label="Le marchand du Comptoir, un raton laveur encapuchonné qui montre une pièce Orbis"></span><div class="shop-txt"><div class="shop-h"><span class="serif">Le Comptoir des Mondes ${hint("Tu gagnes des orbis à chaque boss (plus si tu tapes fort) et avec tes objets en double. Ils servent à acheter des objets ici, des titres et des cadres sur ta fiche, ou à redistribuer tes talents.")}</span><span class="shop-n"><b>${fmt(shop.runes)}</b> orbis</span></div><span class="muted">Les Orbis, la seule monnaie qui passe d'un monde à l'autre. Tu en gagnes à chaque boss (davantage si tu tapes fort, et avec certains talents) et quand un objet tombe en double. Ils achètent les communs, rares et épiques des boss que tu as déjà combattus ; les objets signature et les Éclats restent du butin. Les titres et cadres t'attendent sur <a href="#fiche">ta fiche</a>.</span></div></div><div id="shopmsg"></div>` : ''}
       <div class="loot-sec"><h2 style="color:var(--text)">Objets des boss</h2><p class="muted">Par boss : 3 communs, 2 rares, 1 épique et son objet signature, garanti à ta 30ᵉ participation contre lui (dès 10 attaques, victoire ou non).</p></div>
       ${Object.entries(byBoss).map(([bk, list]) => `<div class="loot-row"><div class="lname serif" style="display:flex;flex-direction:column;justify-content:center;font-size:16px">${esc(DATA.bosses[bk].name)}${shop && !fought.has(bk) && !DATA.bosses[bk].special ? '<small class="muted" style="font-family:var(--sans,inherit);font-size:11px;margin-top:4px">Combats-le pour débloquer ses objets au Comptoir</small>' : ''}</div>${list.sort((a, b) => order[a[1].rarity] - order[b[1].rarity]).map(([k, it]) => `<div class="it" style="border-top-color:var(--${it.rarity})" ${tipA(itemTip(k))}><img class="ico" src="${itemImg(k)}" alt="" loading="lazy"><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span>${price(k, it)}</div>`).join('')}</div>`).join('')}
       <div class="card" style="padding:16px 18px;margin-top:8px"><div class="row"><span class="serif" style="font-size:20px">Les Éclats d'Infini</span><span class="muted" style="font-size:12px">Mythiques · 0,25 % par boss battu (1 % sur Krakâlin) · un garanti toutes les 300 participations</span></div>
