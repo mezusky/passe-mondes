@@ -286,6 +286,6 @@ a.lb-row:hover { background: #1f1f23; } .lb-row.me { background: #1c1c21; }
 .hero-frame.fc { border: 0; border-radius: 0; overflow: visible; aspect-ratio: 983 / 1499; background: center / 100% 100% no-repeat; }
 .hero-frame.fc img { width: 100%; height: 100%; aspect-ratio: auto; }
 .fc-argent { background-image: url(img/cadre-argent.webp) !important; padding: 9.4% 8% 8.7%; }
-.fc-or { background-image: url(img/cadre-or.webp) !important; padding: 10% 8.5% 9%; }
+.fc-or { background-image: url(img/cadre-or2.webp) !important; padding: 7% 4.8% 4.8%; }
 .fc-arcane { background-image: url(img/cadre-arcane.webp) !important; padding: 11% 9% 10%; }
 .cos-frame.fc-prev { width: 40px; height: 61px; border-radius: 0; padding: 0; background: center / 100% 100% no-repeat; }
