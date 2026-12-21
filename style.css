@@ -294,3 +294,27 @@ a.lb-row:hover { background: #1f1f23; } .lb-row.me { background: #1c1c21; }
 .cos-frame.fc-prev { width: 40px; height: 61px; border-radius: 0; padding: 0; background: center / 100% 100% no-repeat; }
 .cos-sec { margin-top: 14px; }
 .respec { display: flex; gap: 8px; align-items: baseline; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; }
+
+/* arbre de talents */
+.talents .tree { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.talents .path { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px 4px; min-width: 0; }
+.talents .ph { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; }
+.talents .ph .n { color: var(--c); font-size: 14px; } .talents .ph .v { font-size: 15px; }
+.talents .pbase { font-size: 11.5px; color: var(--muted); line-height: 1.35; margin: 3px 0 8px; min-height: 31px; }
+.talents .pbar { height: 4px; border-radius: 9px; background: #2c2c31; overflow: hidden; margin-bottom: 10px; }
+.talents .pbar i { display: block; height: 100%; background: var(--c); }
+.talents .pbtns { display: flex; gap: 5px; margin-bottom: 10px; } .talents .pbtns .btn { flex: 1; padding-left: 0; padding-right: 0; }
+.talents .steps { position: relative; }
+.talents .steps::before { content: ""; position: absolute; left: 21px; top: 22px; bottom: 30px; width: 2px; background: #2c2c31; }
+.talents .pst { position: relative; display: flex; gap: 9px; align-items: flex-start; margin-bottom: 10px; }
+.talents .pst img { width: 44px; height: 44px; flex: none; border-radius: 50%; position: relative; z-index: 1; background: #141416; }
+.talents .pst.off img { filter: grayscale(1) brightness(.45); }
+.talents .pst.on img { box-shadow: 0 0 10px -2px var(--c); }
+.talents .pt { min-width: 0; padding-top: 2px; }
+.talents .pt b { display: block; font-size: 12.5px; } .talents .pst.on .pt b { color: var(--c); }
+.talents .pt b span { font-weight: 600; color: var(--muted); font-size: 11px; margin-left: 4px; }
+.talents .pt small { display: block; font-size: 11.5px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+.talents .pst.off .pt { opacity: .75; }
+.talents .tfoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; }
+.talents .tfoot .respec { margin: 0; padding: 0; border: 0; }
+@media (max-width: 1100px) { .talents .tree { grid-template-columns: 1fr; } .talents .pbase { min-height: 0; } }
