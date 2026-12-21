@@ -282,10 +282,14 @@ a.lb-row:hover { background: #1f1f23; } .lb-row.me { background: #1c1c21; }
 .pm-box .row { padding-right: 28px; }
 /* Cadres : anneau simple sur les petits avatars, grand cadre forgé autour du portrait de la fiche */
 .fr-argent { --frc: #c9d0d8; } .fr-or { --frc: #d9ab45; } .fr-arcane { --frc: #9b6cff; }
-.fr { box-shadow: 0 0 0 2px var(--frc) !important; }
-.hero-frame.fc { border: 0; border-radius: 0; overflow: visible; aspect-ratio: 983 / 1499; background: center / 100% 100% no-repeat; }
+.fr { position: relative; box-shadow: 0 0 0 1.5px var(--frc), 0 0 0 3.5px #141416, 0 0 0 4.5px var(--frc) !important; }
+.fr::before { content: "✦"; position: absolute; left: 50%; top: -9px; transform: translateX(-50%); font-size: 10px; line-height: 1; color: var(--frc); text-shadow: 0 0 3px #141416, 0 0 2px #141416; z-index: 2; pointer-events: none; }
+.acct .fr { box-shadow: 0 0 0 1.5px var(--frc) !important; }
+.acct .fr::before { display: none; }
+.hero-frame.fc { border: 0; border-radius: 0; overflow: visible; aspect-ratio: 2 / 3; background: center / 100% 100% no-repeat; }
 .hero-frame.fc img { width: 100%; height: 100%; aspect-ratio: auto; }
-.fc-argent { background-image: url(img/cadre-argent.webp) !important; padding: 9.4% 8% 8.7%; }
+.fc-argent { background-image: url(img/cadre-argent2.webp) !important; padding: 6% 4.8% 4.8%; }
 .fc-or { background-image: url(img/cadre-or2.webp) !important; padding: 7% 4.8% 4.8%; }
-.fc-arcane { background-image: url(img/cadre-arcane.webp) !important; padding: 11% 9% 10%; }
+.fc-arcane { background-image: url(img/cadre-arcane2.webp) !important; padding: 6.5% 5% 5%; }
 .cos-frame.fc-prev { width: 40px; height: 61px; border-radius: 0; padding: 0; background: center / 100% 100% no-repeat; }
+.cos-sec { margin-top: 14px; }
