@@ -116,8 +116,8 @@ ol.top li span { float: right; color: var(--muted); }
 
 /* fiche */
 .sheet { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 22px; }
-.hero-frame { padding: 6px; border-radius: 18px; }
-.hero-frame img { display: block; width: 100%; aspect-ratio: 2/3; object-fit: contain; border-radius: 13px; background: radial-gradient(circle at 50% 40%, #2a2a30, #18181b 75%); }
+.hero-frame { padding: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.hero-frame img { display: block; width: 100%; aspect-ratio: 2/3; object-fit: contain; border-radius: 0; background: radial-gradient(circle at 50% 40%, #2a2a30, #18181b 75%); }
 .t0 { background: #b07a4a; } .t1 { background: #b8bec8; } .t2 { background: #d4a93a; } .t3 { background: linear-gradient(135deg, #c8283f, #e0a83a); }
 .grid-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .slot { background: #141416; border: 1px dashed #2e2e32; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
