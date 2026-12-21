@@ -139,11 +139,14 @@
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Message du don :</span><code class="k" style="font-size:12px">MEZU ${esc(m.pseudo)}</code><button class="btn small" id="dccopy" type="button">Copier</button>${m.tipUrl ? `<a class="btn small" href="${esc(m.tipUrl)}" target="_blank" rel="noopener" style="text-decoration:none">Faire un don</a>` : ''}</div>
       </div></details>`;
   }
+  // cadre cosmétique (anneau coloré autour de l'avatar)
+  const frameCol = (f) => (f && DATA.cosmetics && DATA.cosmetics[f] && DATA.cosmetics[f].color) || null;
+  const frameRing = (f) => { const c = frameCol(f); return c ? `box-shadow:0 0 0 2px ${c},0 0 8px ${c}66;` : ''; };
   function paintAcct() {
     const b = $('#acct'); if (!b) return;
     if (!ME) { b.className = 'acct guest'; b.innerHTML = '<span>Se connecter</span>'; return; }
     b.className = 'acct';
-    b.innerHTML = `<span class="av-s" style="${avBg(ME.hero, ME.tier)}"><span class="dot ${isSaved(ME) ? '' : 'warn'}"></span></span><span class="nm">${esc(ME.pseudo)}<small>Niv ${ME.level} · ${isSup(ME) ? '<b style="color:#c9a8ff">♥ +25 % XP</b>' : isSaved(ME) ? 'sauvegardé' : 'non sauvegardé'}</small></span>`;
+    b.innerHTML = `<span class="av-s" style="${avBg(ME.hero, ME.tier)};${frameRing(ME.frame)}"><span class="dot ${isSaved(ME) ? '' : 'warn'}"></span></span><span class="nm">${esc(ME.pseudo)}<small>Niv ${ME.level} · ${isSup(ME) ? '<b style="color:#c9a8ff">♥ +25 % XP</b>' : isSaved(ME) ? 'sauvegardé' : 'non sauvegardé'}</small></span>`;
     b.title = (isSaved(ME) ? 'Mon compte' : 'Mon compte : héros pas encore sauvegardé') + (isSup(ME) ? ' · bonus Soutien actif (+25 % d\'XP)' : '');
     b.classList.toggle('sup', isSup(ME));
   }
@@ -169,7 +172,7 @@
     }
     const m = ME; const L = m.linked;
     const links = [L.twitch && 'Twitch', L.discord && 'Discord', L.google && 'Google', L.login && 'Identifiant'].filter(Boolean);
-    pop.innerHTML = `<div style="display:flex;gap:10px;align-items:center"><span class="av-s" style="${avBg(m.hero, m.tier)};width:40px;height:40px"></span>
+    pop.innerHTML = `<div style="display:flex;gap:10px;align-items:center"><span class="av-s" style="${avBg(m.hero, m.tier)};width:40px;height:40px;${frameRing(m.frame)}"></span>
         <div style="flex:1;min-width:0"><div class="serif" style="font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.pseudo)}</div><div class="muted" style="font-size:12px">Niveau ${m.level} · ${esc(m.tierName)} · <span class="orbis" aria-hidden="true"></span> ${fmt(m.runes || 0)}</div></div>
         <a class="btn small" href="#fiche" id="gofiche" style="text-decoration:none">Ma fiche</a></div>
       ${isSaved(m)
@@ -232,7 +235,7 @@
   // ---------------- combat ----------------
   async function viewFight() {
     let state = await api('/api/boss');
-    let queue = []; let sending = false; let lastClick = 0;
+    let queue = []; let sending = false; let lastClick = 0; let myCrits = 0;
     const render = () => {
       const b = state.boss;
       if (!b) { app.innerHTML = `<div class="card" style="padding:28px"><h2 style="margin:0 0 8px">Aucun boss pour l'instant</h2><p class="soft">Un nouveau boss arrive avec chaque nouvelle vidéo de la chaîne. Reviens bientôt !</p>${state.latestVideo ? `<a class="vid" href="https://www.youtube.com/watch?v=${encodeURIComponent(state.latestVideo.id)}" target="_blank" rel="noopener" style="max-width:360px;margin-top:14px"><img src="https://i.ytimg.com/vi/${encodeURIComponent(state.latestVideo.id)}/mqdefault.jpg" alt=""><b>${esc(state.latestVideo.title)}</b></a>` : ''}</div>`; return; }
@@ -246,7 +249,8 @@
       const mechanic = rot ? 'Toutes les 10 min, elle change d\'humeur et de faiblesse. Dès que quelqu\'un la trouve, elle s\'entoure de la couleur de l\'élément.' : b.mechanic;
       const mine = state.mine || { attacks: 0, damage: 0 };
       const ends = alive ? timeLeft(b.endsAt) : b.status === 'dead' ? 'Vaincu !' : 'Il s\'est enfui…';
-      app.innerHTML = `
+      const news = !store.get('pm_news_orbis') ? `<div class="news" id="news"><span class="orbis big" aria-hidden="true"></span><div><b>Nouveau : les Orbis !</b> <span class="soft">Gagne-les en combattant (jusqu'à 30 par boss) et dépense-les au <a href="#butin">Comptoir des Mondes</a> : objets, titres et cadres.</span></div><button class="news-x" id="newsx" aria-label="Fermer">×</button></div>` : '';
+      app.innerHTML = `${news}
       <div class="fight">
         <section class="card boss-card" aria-label="Boss du moment">
           <div class="stage ${b.phase === 2 ? 'p2' : ''} ${alive ? '' : 'dead'} ${b.diving ? 'diving' : ''} ${b.special ? 'special' : ''}" id="stage">
@@ -312,7 +316,7 @@
         if (r.late) { $('#rew').innerHTML = `<div class="msg">Éclat du Temps : participation tardive, +${r.xp} XP.</div>`; sending = false; return; }
         state = { ...state, boss: r.boss, mine: r.mine };
         render();
-        showNumbers(r.results || []);
+        showNumbers(r.results || []); myCrits += (r.results || []).filter((x) => x.crit).length;
         if (r.reward) showReward(r.reward);
         if (r.results?.some((x) => x.discovered)) toast(`Tu as découvert la faiblesse : ${EL[r.results.find((x) => x.discovered).el]} !`);
       } catch (e) { $('#rew') && ($('#rew').innerHTML = `<div class="msg err">${esc(e.message)}</div>`); }
@@ -334,10 +338,21 @@
         const d = DATA.items[l.key] || DATA.eclats[l.key];
         return `<div class="it" style="border-top-color:var(--${l.eclat ? 'M' : DATA.items[l.key].rarity})"><img class="ico" src="${itemImg(l.key)}" alt=""><b>${esc(d.name)}</b>${l.duplicate ? `<span class="muted">déjà obtenu · +${l.runes ?? 0} orbis</span>` : ''}</div>`;
       }).join('');
-      $('#rew').innerHTML = `<div class="msg"><b>Victoire !</b> +${rw.xp} XP${rw.runes ? ` · +${rw.runes} <span class="orbis" aria-hidden="true"></span> orbis` : ''}${rw.levels ? ` · +${rw.levels} niveau${rw.levels > 1 ? 'x' : ''}` : ''}${items ? `<div class="inv" style="margin-top:10px">${items}</div>` : ''}</div>`;
+      const mine = state.mine || { attacks: 0, damage: 0 };
+      const top = state.boss?.top || [];
+      const rank = ME ? top.findIndex((p) => p.pseudo === ME.pseudo) + 1 : 0;
+      const stat = (v, l) => `<div class="rc-s"><b>${v}</b><span>${l}</span></div>`;
+      $('#rew').innerHTML = `<div class="recap"><div class="rc-h"><span class="serif">Victoire !</span><span class="muted">${esc(state.boss?.name || '')} est tombé</span></div>
+        <div class="rc-l">Ton combat</div>
+        <div class="rc-row">${stat(fmt(mine.damage), 'dégâts')}${stat(mine.attacks, 'attaques')}${myCrits ? stat(myCrits, 'critiques') : ''}${rank ? stat(`${rank}<sup>${rank === 1 ? 'er' : 'e'}</sup>`, 'au classement') : ''}</div>
+        <div class="rc-l">Tes gains</div>
+        <div class="rc-row">${stat(`+${fmt(rw.xp)}`, 'XP')}${rw.runes ? stat(`<span class="orbis" aria-hidden="true"></span> +${rw.runes}`, 'orbis') : ''}${rw.levels ? stat(`+${rw.levels}`, rw.levels > 1 ? 'niveaux' : 'niveau') : ''}</div>
+        ${items ? `<div class="rc-l">Ton butin</div><div class="inv">${items}</div>` : '<div class="muted" style="font-size:13px">Pas de butin cette fois (il faut 10 attaques).</div>'}
+        <a class="btn small" href="#butin" style="text-decoration:none;align-self:flex-start">Dépenser mes orbis</a></div>`;
     }
     const onKey = (e) => { const k = { 1: 'feu', 2: 'givre', 3: 'foudre' }[e.key]; if (k && state.boss?.status === 'active') attack(k); };
     document.addEventListener('keydown', onKey);
+    app.addEventListener('click', (e) => { if (e.target.closest('#newsx')) { store.set('pm_news_orbis', '1'); $('#news')?.remove(); } else if (e.target.closest('#news a')) store.set('pm_news_orbis', '1'); });
     render();
     const iFlush = setInterval(flush, 3000);
     const iPoll = setInterval(async () => { if (!queue.length && !sending) { try { const s = await api('/api/boss'); state = s; render(); } catch { /* */ } } }, 15000);
@@ -415,8 +430,8 @@
     const counts = ['L', 'E', 'R', 'C'].map((r) => [r, m.items.filter((k) => DATA.items[k].rarity === r).length]).filter(([, n]) => n);
     const left = `
       <div style="display:flex;flex-direction:column;gap:12px">
-        <div class="hero-frame t${m.tier}"><img src="${heroImg(m.hero, m.tier)}" alt="${esc(m.pseudo)}, palier ${esc(m.tierName)}"></div>
-        <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div>${title}${m.supporterUntil ? `<div style="margin:4px 0 6px">${own ? `<span class="sup-pill" title="${m.support && m.support.twitch ? 'Abonné Twitch : actif tant que tu es abonné' : `Jusqu'au ${dShort(m.supporterUntil)}`}">♥ Soutien · +25 % d'XP</span>` : '<span class="sup-pill">♥ Soutien</span>'}</div>` : ''}<div class="soft" id="tn">Niveau ${m.level} · ${esc(m.tierName)}</div>
+        <div class="hero-frame t${m.tier}" style="${frameCol(m.frame) ? `box-shadow:0 0 0 2px ${frameCol(m.frame)},0 0 22px ${frameCol(m.frame)}55` : ''}"><img src="${heroImg(m.hero, m.tier)}" alt="${esc(m.pseudo)}, palier ${esc(m.tierName)}"></div>
+        <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div>${m.title ? `<div class="cos-title">« ${esc(m.title)} »</div>` : ''}${title}${m.supporterUntil ? `<div style="margin:4px 0 6px">${own ? `<span class="sup-pill" title="${m.support && m.support.twitch ? 'Abonné Twitch : actif tant que tu es abonné' : `Jusqu'au ${dShort(m.supporterUntil)}`}">♥ Soutien · +25 % d'XP</span>` : '<span class="sup-pill">♥ Soutien</span>'}</div>` : ''}<div class="soft" id="tn">Niveau ${m.level} · ${esc(m.tierName)}</div>
           <div style="margin-top:6px;font-size:13px"><span class="muted">Puissance</span> <b style="color:var(--L);font-size:16px">${fmt(m.power)}</b>${!own && m.rank ? ` <span class="muted">· ${m.rank}<sup>${m.rank === 1 ? 'er' : 'e'}</sup> du classement</span>` : ''}</div></div>
         <div><div class="bar xp"><div style="width:${m.xpNext ? (m.xp / m.xpNext) * 100 : 100}%"></div></div>
           <div class="row" style="font-size:12px;margin-top:6px"><span class="muted">${m.xpNext ? `${fmt(m.xp)} / ${fmt(m.xpNext)} XP` : 'Niveau maximum'}</span><span class="muted">${next ? `${next[m.hero]} au niveau ${next.min}` : 'Palier maximum'}</span></div>
@@ -511,6 +526,20 @@
     if (ME) { try { shop = await api('/api/shop'); } catch { shop = null; } }
     const sale = new Map((shop?.items || []).map((x) => [x.key, x]));
     const fought = new Set(shop?.fought || []);
+    const cosmeticsBlock = () => {
+      const list = shop?.cosmetics || []; if (!list.length) return '';
+      const card = (c) => {
+        const worn = c.key === shop.title || c.key === shop.frame;
+        const act = c.owned ? (worn ? `<button class="buy own" data-unequip="${c.type}">✓ Porté · retirer</button>` : `<button class="buy" data-equip="${c.key}" data-slot="${c.type}">Porter</button>`)
+          : c.unlocked ? `<button class="buy" data-cbuy="${c.key}" ${shop.runes < c.price ? 'disabled' : ''}><span class="orbis" aria-hidden="true"></span> ${c.price}</button>`
+          : `<span class="buy no">🔒 ${esc(c.reqText)}</span>`;
+        const look = c.type === 'frame' ? `<span class="cos-frame" style="box-shadow:0 0 0 3px ${c.color},0 0 12px ${c.color}88"></span>` : `<span class="cos-title">« ${esc(c.name)} »</span>`;
+        return `<div class="cos ${c.owned ? 'have' : ''} ${c.unlocked || c.owned ? '' : 'locked'}">${look}<b>${c.type === 'frame' ? esc(c.name) : 'Titre'}</b>${act}</div>`;
+      };
+      return `<div class="cos-wrap"><div class="label" style="color:#f3dfa6">Titres et cadres</div><div class="muted" style="font-size:12.5px;margin:4px 0 10px">Rien qui change le combat : juste du style, visible sur ta fiche et dans le classement.</div>
+        <div class="cos-grid">${list.filter((c) => c.type === 'title').map(card).join('')}</div>
+        <div class="cos-grid" style="margin-top:10px">${list.filter((c) => c.type === 'frame').map(card).join('')}</div></div>`;
+    };
     const price = (k, it) => {
       if (!shop) return '';
       const x = sale.get(k);
@@ -523,7 +552,7 @@
     for (const [k, it] of Object.entries(DATA.items)) (byBoss[it.boss] = byBoss[it.boss] || []).push([k, it]);
     const order = { C: 0, R: 1, E: 2, L: 3 };
     app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--L)">Le butin</h1><p class="soft" style="margin:0 0 14px">Par boss : 3 communs, 2 rares, 1 épique et son objet signature, garanti à ta 30ᵉ participation contre lui (dès 10 attaques, victoire ou non).</p>
-      ${shop ? `<div class="card shop-bar"><span class="orbis big" aria-hidden="true"></span><div class="shop-txt"><div class="shop-h"><span class="serif">Le Comptoir des Mondes</span><span class="shop-n"><b>${fmt(shop.runes)}</b> orbis</span></div><span class="muted">Les Orbis, la seule monnaie qui passe d'un monde à l'autre. Tu en gagnes à chaque boss (jusqu'à 30) et quand un objet tombe en double. Ils achètent les communs, rares et épiques des boss que tu as déjà combattus ; les objets signature et les Éclats restent du butin.</span></div></div><div id="shopmsg"></div>` : ''}
+      ${shop ? `<div class="card shop-bar"><span class="orbis big" aria-hidden="true"></span><div class="shop-txt"><div class="shop-h"><span class="serif">Le Comptoir des Mondes</span><span class="shop-n"><b>${fmt(shop.runes)}</b> orbis</span></div><span class="muted">Les Orbis, la seule monnaie qui passe d'un monde à l'autre. Tu en gagnes à chaque boss (jusqu'à 30) et quand un objet tombe en double. Ils achètent les communs, rares et épiques des boss que tu as déjà combattus ; les objets signature et les Éclats restent du butin.</span></div></div><div id="shopmsg"></div>${cosmeticsBlock()}` : ''}
       <div class="card" style="padding:16px 18px;margin-bottom:18px"><div class="label" style="color:var(--E)">Derniers butins rares</div><ul class="feed" style="padding-left:18px;margin:10px 0 0">${feed.map((f) => { const d = DATA.items[f.item_key] || DATA.eclats[f.item_key]; const r = DATA.items[f.item_key]?.rarity || 'M'; return `<li><b>${esc(f.pseudo)}</b> a obtenu <span style="color:var(--${r});font-weight:700">${esc(d?.name)}</span> <span class="muted">sur ${esc(DATA.bosses[f.boss_kind]?.name)}</span></li>`; }).join('') || '<li class="muted">Rien encore : à toi de jouer.</li>'}</ul></div>
       ${Object.entries(byBoss).map(([bk, list]) => `<div class="loot-row"><div class="lname serif" style="display:flex;flex-direction:column;justify-content:center;font-size:16px">${esc(DATA.bosses[bk].name)}${shop && !fought.has(bk) && !DATA.bosses[bk].special ? '<small class="muted" style="font-family:var(--sans,inherit);font-size:11px;margin-top:4px">Combats-le pour débloquer ses objets au Comptoir</small>' : ''}</div>${list.sort((a, b) => order[a[1].rarity] - order[b[1].rarity]).map(([k, it]) => `<div class="it" style="border-top-color:var(--${it.rarity})" ${tipA(itemTip(k))}><img class="ico" src="${itemImg(k)}" alt="" loading="lazy"><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span>${price(k, it)}</div>`).join('')}</div>`).join('')}
       <div class="card" style="padding:16px 18px;margin-top:8px"><div class="row"><span class="serif" style="font-size:20px">Les Éclats d'Infini</span><span class="muted" style="font-size:12px">Mythiques · 0,25 % par boss battu (1 % sur Krakâlin) · un garanti toutes les 300 participations</span></div>
@@ -535,6 +564,10 @@
       try { await api('/api/shop', { method: 'POST', body: { key: k } }); await loadMe(); toast(`${it.name} rejoint ta collection.`); await viewLoot(); }
       catch (e) { $('#shopmsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; b.disabled = false; }
     }));
+    const cos = async (body, msg) => { try { await api('/api/shop/cosmetic', { method: 'POST', body }); await loadMe(); paintAcct(); if (msg) toast(msg); await viewLoot(); } catch (e) { $('#shopmsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; } };
+    app.querySelectorAll('[data-cbuy]').forEach((b) => b.addEventListener('click', () => { const c = shop.cosmetics.find((x) => x.key === b.dataset.cbuy); if (confirm(`Acheter « ${c.name} » pour ${c.price} orbis ? Tu le porteras tout de suite.`)) { b.disabled = true; cos({ buy: c.key }, `« ${c.name} » est à toi.`); } }));
+    app.querySelectorAll('[data-equip]').forEach((b) => b.addEventListener('click', () => cos({ slot: b.dataset.slot, equip: b.dataset.equip })));
+    app.querySelectorAll('[data-unequip]').forEach((b) => b.addEventListener('click', () => cos({ slot: b.dataset.unequip, equip: null })));
   }
 
   // ---------------- classement ----------------
@@ -544,8 +577,8 @@
     app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--feu)">Classement des héros</h1><p class="soft" style="margin:0 0 14px">Clique sur un héros pour voir sa fiche : équipement, collection, Éclats et exploits.</p>
       <div class="card lb">${players.length ? `<div class="lb-row lb-head muted"><span>#</span><span></span><span>Héros</span><span>Niveau</span><span>Puissance</span><span class="lb-b">Boss</span></div>` + players.map((p, i) => `<a class="lb-row ${p.id === meId ? 'me' : ''}" href="#heros/${encodeURIComponent(p.id)}">
         <span class="lb-n" style="${i < 3 ? `color:${['var(--L)', '#c9ced6', '#c98a55'][i]}` : ''}">${i + 1}</span>
-        <span class="av t${p.tier}"><i style="background-image:url(${heroImg(p.hero, p.tier)})"></i></span>
-        <span class="lb-p"><span><b>${esc(p.pseudo)}</b>${p.supporter ? ' <span style="color:#b58cff" title="Soutien">♥</span>' : ''}${p.eclats === 6 ? ` <span style="color:var(--L);font-size:12px">· ${p.hero === 'fille' ? 'Maîtresse' : 'Maître'} des Mondes</span>` : ''}</span><small class="muted">${esc(p.tierName)}${p.eclats && p.eclats < 6 ? ` · <span style="color:var(--M)">${p.eclats} Éclat${p.eclats > 1 ? 's' : ''}</span>` : ''}</small></span>
+        <span class="av t${p.tier}" style="${frameRing(p.frame)}"><i style="background-image:url(${heroImg(p.hero, p.tier)})"></i></span>
+        <span class="lb-p"><span><b>${esc(p.pseudo)}</b>${p.supporter ? ' <span style="color:#b58cff" title="Soutien">♥</span>' : ''}${p.eclats === 6 ? ` <span style="color:var(--L);font-size:12px">· ${p.hero === 'fille' ? 'Maîtresse' : 'Maître'} des Mondes</span>` : ''}</span><small class="muted">${p.title ? `<span class="cos-title sm">${esc(p.title)}</span> · ` : ''}${esc(p.tierName)}${p.eclats && p.eclats < 6 ? ` · <span style="color:var(--M)">${p.eclats} Éclat${p.eclats > 1 ? 's' : ''}</span>` : ''}</small></span>
         <span>${p.level}</span><span style="color:var(--L);font-weight:700">${fmt(p.power)}</span><span class="lb-b muted">${p.bosses_done}</span></a>`).join('') : '<div class="muted" style="padding:16px">Personne encore.</div>'}</div>`;
   }
 
