@@ -376,7 +376,7 @@
       const act = c.owned ? (worn ? `<button class="buy own" data-unequip="${c.type}">✓ Porté · retirer</button>` : `<button class="buy" data-equip="${c.key}" data-slot="${c.type}">Porter</button>`)
         : c.unlocked ? `<button class="buy" data-cbuy="${c.key}" ${shop.runes < c.price ? 'disabled' : ''}><span class="orbis" aria-hidden="true"></span> ${c.price}</button>`
         : `<span class="buy no">🔒 ${esc(c.reqText)}</span>`;
-      const look = c.type === 'frame' ? (FRAME_IMG[c.key] ? `<span class="cos-frame${frameCls(c.key)}"></span>` : `<span class="cos-frame" style="box-shadow:0 0 0 3px ${c.color},0 0 12px ${c.color}88"></span>`) : `<span class="cos-title">« ${esc(c.name)} »</span>`;
+      const look = c.type === 'frame' ? (FRAME_IMG[c.key] ? `<span class="cos-frame fc-prev fc-${FRAME_IMG[c.key]}"></span>` : `<span class="cos-frame" style="box-shadow:0 0 0 3px ${c.color},0 0 12px ${c.color}88"></span>`) : `<span class="cos-title">« ${esc(c.name)} »</span>`;
       return `<div class="cos ${c.owned ? 'have' : ''} ${c.unlocked || c.owned ? '' : 'locked'}">${look}${c.type === 'frame' ? `<b>${esc(c.name)}</b>` : ''}${act}</div>`;
     };
     const mine = (t) => list.filter((c) => c.type === t).sort((a, b) => (b.owned - a.owned) || ((b.unlocked ? 1 : 0) - (a.unlocked ? 1 : 0)));
@@ -485,7 +485,7 @@
     const counts = ['L', 'E', 'R', 'C'].map((r) => [r, m.items.filter((k) => DATA.items[k].rarity === r).length]).filter(([, n]) => n);
     const left = `
       <div style="display:flex;flex-direction:column;gap:12px">
-        <div class="hero-frame"><img src="${heroImg(m.hero, m.tier)}" alt="${esc(m.pseudo)}, palier ${esc(m.tierName)}"></div>
+        <div class="hero-frame${FRAME_IMG[m.frame] ? ` fc fc-${FRAME_IMG[m.frame]}` : ''}"><img src="${heroImg(m.hero, m.tier)}" alt="${esc(m.pseudo)}, palier ${esc(m.tierName)}"></div>
         <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div>${m.title ? `<div class="cos-title">« ${esc(m.title)} »</div>` : ''}${title}${m.supporterUntil ? `<div style="margin:4px 0 6px">${own ? `<span class="sup-pill" title="${m.support && m.support.twitch ? 'Abonné Twitch : actif tant que tu es abonné' : `Jusqu'au ${dShort(m.supporterUntil)}`}">♥ Soutien · +25 % d'XP</span>` : '<span class="sup-pill">♥ Soutien</span>'}</div>` : ''}<div class="soft" id="tn">Niveau ${m.level} · ${esc(m.tierName)}</div>
           <div style="margin-top:6px;font-size:13px"><span class="muted">Puissance</span> <b style="color:var(--L);font-size:16px">${fmt(m.power)}</b>${!own && m.rank ? ` <span class="muted">· ${m.rank}<sup>${m.rank === 1 ? 'er' : 'e'}</sup> du classement</span>` : ''}</div></div>
         <div><div class="bar xp"><div style="width:${m.xpNext ? (m.xp / m.xpNext) * 100 : 100}%"></div></div>
