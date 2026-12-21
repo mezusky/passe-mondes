@@ -380,7 +380,7 @@
       return `<div class="cos ${c.owned ? 'have' : ''} ${c.unlocked || c.owned ? '' : 'locked'}">${look}${c.type === 'frame' ? `<b>${esc(c.name)}</b>` : ''}${act}</div>`;
     };
     const mine = (t) => list.filter((c) => c.type === t).sort((a, b) => (b.owned - a.owned) || ((b.unlocked ? 1 : 0) - (a.unlocked ? 1 : 0)));
-    return `<div class="row"><div class="label" style="color:#f3dfa6">Apparence</div><div style="font-size:13px"><span class="orbis" aria-hidden="true"></span> <b>${fmt(shop.runes)}</b> <span class="muted">orbis</span></div></div>
+    return `<div class="row"><div class="serif" style="font-size:20px;color:#f3dfa6">Titres et cadres</div><div style="font-size:13px"><span class="orbis" aria-hidden="true"></span> <b>${fmt(shop.runes)}</b> <span class="muted">orbis</span></div></div>
       <p class="muted" style="font-size:12px;margin:6px 0 10px">Rien qui change le combat : juste du style, visible sur ta fiche et dans le classement.</p>
       <div id="looksmsg"></div>
       <div class="label" style="font-size:10px;margin-bottom:6px">Cadres</div><div class="cos-grid">${mine('frame').map(card).join('')}</div>
@@ -420,17 +420,37 @@
     }));
     (async () => {
       const box = $('#looks'); if (!box) return;
-      let shop; try { shop = await api('/api/shop'); } catch { box.remove(); return; }
-      if (!$('#looks')) return;
-      box.innerHTML = looksHtml(shop) || ''; if (!box.innerHTML) { box.remove(); return; }
+      let shop; try { shop = await api('/api/shop'); } catch { return; }
+      if (!$('#looks') || !(shop.cosmetics || []).length) return;
+      const owned = (t) => shop.cosmetics.filter((c) => c.type === t && c.owned);
+      const opts = (t, cur) => `<option value="">Aucun</option>${owned(t).map((c) => `<option value="${c.key}" ${c.key === cur ? 'selected' : ''}>${t === 'title' ? `« ${esc(c.name)} »` : esc(c.name)}</option>`).join('')}`;
+      const nT = owned('title').length; const nF = owned('frame').length;
+      box.innerHTML = `<label class="look-f"><span class="muted">Titre</span><select id="lkt" ${nT ? '' : 'disabled'}>${nT ? opts('title', shop.title) : '<option>Aucun pour l\'instant</option>'}</select></label>
+        <label class="look-f"><span class="muted">Cadre</span><select id="lkf" ${nF ? '' : 'disabled'}>${nF ? opts('frame', shop.frame) : '<option>Aucun pour l\'instant</option>'}</select></label>
+        <button type="button" class="lnk look-more" id="lkmore">Débloquer d'autres titres et cadres</button>`;
+      const y0 = () => window.scrollY;
       const cos = async (body, msg) => {
-        const y = window.scrollY;
-        try { await api('/api/shop/cosmetic', { method: 'POST', body }); await loadMe(); paintAcct(); if (msg) toast(msg); await viewSheet(); window.scrollTo(0, y); }
-        catch (e) { $('#looksmsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+        const y = y0();
+        try { await api('/api/shop/cosmetic', { method: 'POST', body }); await loadMe(); paintAcct(); if (msg) toast(msg); closeLooks(); await viewSheet(); window.scrollTo(0, y); }
+        catch (e) { const t = $('#looksmsg'); if (t) t.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; else toast(e.message); }
       };
-      box.querySelectorAll('[data-cbuy]').forEach((b) => b.addEventListener('click', () => { const c = shop.cosmetics.find((x) => x.key === b.dataset.cbuy); if (confirm(`Acheter « ${c.name} » pour ${c.price} orbis ? Tu le porteras tout de suite.`)) { b.disabled = true; cos({ buy: c.key }, `« ${c.name} » est à toi.`); } }));
-      box.querySelectorAll('[data-equip]').forEach((b) => b.addEventListener('click', () => cos({ slot: b.dataset.slot, equip: b.dataset.equip })));
-      box.querySelectorAll('[data-unequip]').forEach((b) => b.addEventListener('click', () => cos({ slot: b.dataset.unequip, equip: null })));
+      $('#lkt').addEventListener('change', (e) => cos({ slot: 'title', equip: e.target.value || null }));
+      $('#lkf').addEventListener('change', (e) => cos({ slot: 'frame', equip: e.target.value || null }));
+      const closeLooks = () => { const mm = document.getElementById('looksmodal'); if (mm) mm.remove(); document.removeEventListener('keydown', escLooks); };
+      const escLooks = (e) => { if (e.key === 'Escape') closeLooks(); };
+      $('#lkmore').addEventListener('click', () => {
+        closeLooks();
+        const mm = document.createElement('div'); mm.id = 'looksmodal'; mm.className = 'pm-modal';
+        mm.innerHTML = `<div class="pm-box" role="dialog" aria-modal="true" aria-label="Titres et cadres"><button class="pm-x" aria-label="Fermer">×</button>${looksHtml(shop)}</div>`;
+        document.body.appendChild(mm);
+        mm.addEventListener('click', (e) => { if (e.target === mm) closeLooks(); });
+        mm.querySelector('.pm-x').addEventListener('click', closeLooks);
+        document.addEventListener('keydown', escLooks);
+        mm.querySelectorAll('[data-cbuy]').forEach((b) => b.addEventListener('click', () => { const c = shop.cosmetics.find((x) => x.key === b.dataset.cbuy); if (confirm(`Acheter « ${c.name} » pour ${c.price} orbis ? Tu le porteras tout de suite.`)) { b.disabled = true; cos({ buy: c.key }, `« ${c.name} » est à toi.`); } }));
+        mm.querySelectorAll('[data-equip]').forEach((b) => b.addEventListener('click', () => cos({ slot: b.dataset.slot, equip: b.dataset.equip })));
+        mm.querySelectorAll('[data-unequip]').forEach((b) => b.addEventListener('click', () => cos({ slot: b.dataset.unequip, equip: null })));
+        mm.querySelector('.pm-x').focus();
+      });
     })();
     $('#psedit')?.addEventListener('click', () => { $('#psview').hidden = true; $('#psform').hidden = false; const i = $('#ps'); i.focus(); i.select(); });
     $('#pscancel')?.addEventListener('click', () => { $('#ps').value = m.pseudo; $('#psform').hidden = true; $('#psview').hidden = false; });
@@ -478,6 +498,7 @@
             : `<div class="pseudo-lock" id="psview"><div class="ps-row"><span>Pseudo <b>${esc(m.pseudo)}</b></span><button class="btn small" id="psedit">Changer</button></div></div>
           <div id="psform" hidden><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="ps" maxlength="20" value="${esc(m.pseudo)}" style="flex:1 1 100%;min-width:0" aria-label="Pseudo"><button class="btn small" id="sv">Valider</button><button class="btn small" id="pscancel">Annuler</button></div>
           <small class="muted" style="font-size:12px;line-height:1.4;display:block;margin-top:6px">Choisis bien : une fois validé, ton pseudo est verrouillé 30 jours. 3 à 20 caractères, sans insulte ni pub.</small></div>`}
+          <div id="looks" class="looks"></div>
           <a class="muted" style="font-size:12px" href="#heros/${encodeURIComponent(m.id)}">Voir ma fiche comme les autres la voient</a>
         </div>` : '<a class="btn small" href="#classement" style="text-align:center;text-decoration:none">← Retour au classement</a>'}
       </div>`;
@@ -491,7 +512,6 @@
           <div class="grid-slots" style="margin-top:12px">${DATA.slots.map(slot).join('')}</div></div>
         <div class="card acc" style="--acc:var(--feu);padding:16px 18px"><div class="row"><div class="label">Statistiques</div><div style="font-size:13px">${own ? (m.points ? `<b style="color:var(--L)">${m.points} point${m.points > 1 ? 's' : ''} à placer</b>` : '<span class="muted">1 point par niveau</span>') : ''}</div></div>
           ${[['force', 'Force', '+1 % de dégâts par point'], ['precision', 'Précision', '+0,2 % de critique par point'], ['fortune', 'Fortune', '+0,2 % de butin par point']].map(([k, n, d]) => `<div class="stat" style="margin-top:10px"><b>${n}</b><span class="muted" style="font-size:12px">${d}</span><span class="v" style="color:${{ force: 'var(--feu)', precision: 'var(--givre)', fortune: 'var(--L)' }[k]}">${m.stats[k]}</span>${steps(k)}</div>`).join('')}</div>
-        ${own ? '<div class="card acc" id="looks" style="--acc:#e9c25c;padding:16px 18px"><div class="muted" style="font-size:13px">Chargement de ton apparence…</div></div>' : ''}
         <div class="card acc" style="--acc:var(--M);padding:16px 18px"><div class="row"><div class="label">Éclats d'Infini</div><div class="muted" style="font-size:12px">${m.eclats.length} / 6${m.eclats.length === 6 ? ' · Cœur des Mondes réuni' : ''}</div></div>
           ${m.eclats.length === 6 ? `<div style="text-align:center;margin-top:10px"><img src="img/objets/coeur_des_mondes.webp" alt="Le Cœur des Mondes" style="width:170px;height:170px;object-fit:contain"><div class="serif" style="font-size:16px">Le Cœur des Mondes</div></div>` : ''}
           <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => { const on = m.eclats.includes(k); return `<div class="gem ${on ? '' : 'off'}" ${tipA(eclatTip(k, on))}><img src="${itemImg(k)}" alt=""><span style="color:${on ? e.color : 'var(--muted)'};font-weight:700">${on ? esc(e.name) : '???'}</span></div>`; }).join('')}</div></div>
