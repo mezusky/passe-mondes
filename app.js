@@ -170,7 +170,7 @@
     const m = ME; const L = m.linked;
     const links = [L.twitch && 'Twitch', L.discord && 'Discord', L.google && 'Google', L.login && 'Identifiant'].filter(Boolean);
     pop.innerHTML = `<div style="display:flex;gap:10px;align-items:center"><span class="av-s" style="${avBg(m.hero, m.tier)};width:40px;height:40px"></span>
-        <div style="flex:1;min-width:0"><div class="serif" style="font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.pseudo)}</div><div class="muted" style="font-size:12px">Niveau ${m.level} · ${esc(m.tierName)}</div></div>
+        <div style="flex:1;min-width:0"><div class="serif" style="font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.pseudo)}</div><div class="muted" style="font-size:12px">Niveau ${m.level} · ${esc(m.tierName)} · <span class="orbis" aria-hidden="true"></span> ${fmt(m.runes || 0)}</div></div>
         <a class="btn small" href="#fiche" id="gofiche" style="text-decoration:none">Ma fiche</a></div>
       ${isSaved(m)
         ? `<details class="acc-sec"><summary><span class="sav ok">● Sauvegardé</span><span class="muted" style="font-size:12px">${links.join(', ')}</span></summary><div class="acc-body"><span class="muted" style="font-size:12px">Ajouter une autre connexion :</span>${authBlock(m, true)}${PRIVACY_NOTE}</div></details>`
@@ -332,9 +332,9 @@
     function showReward(rw) {
       const items = (rw.loot || []).map((l) => {
         const d = DATA.items[l.key] || DATA.eclats[l.key];
-        return `<div class="it" style="border-top-color:var(--${l.eclat ? 'M' : DATA.items[l.key].rarity})"><img class="ico" src="${itemImg(l.key)}" alt=""><b>${esc(d.name)}</b>${l.duplicate ? `<span class="muted">déjà obtenu · +${l.xp} XP</span>` : ''}</div>`;
+        return `<div class="it" style="border-top-color:var(--${l.eclat ? 'M' : DATA.items[l.key].rarity})"><img class="ico" src="${itemImg(l.key)}" alt=""><b>${esc(d.name)}</b>${l.duplicate ? `<span class="muted">déjà obtenu · +${l.runes ?? 0} orbis</span>` : ''}</div>`;
       }).join('');
-      $('#rew').innerHTML = `<div class="msg"><b>Victoire !</b> +${rw.xp} XP${rw.levels ? ` · +${rw.levels} niveau${rw.levels > 1 ? 'x' : ''}` : ''}${items ? `<div class="inv" style="margin-top:10px">${items}</div>` : ''}</div>`;
+      $('#rew').innerHTML = `<div class="msg"><b>Victoire !</b> +${rw.xp} XP${rw.runes ? ` · +${rw.runes} <span class="orbis" aria-hidden="true"></span> orbis` : ''}${rw.levels ? ` · +${rw.levels} niveau${rw.levels > 1 ? 'x' : ''}` : ''}${items ? `<div class="inv" style="margin-top:10px">${items}</div>` : ''}</div>`;
     }
     const onKey = (e) => { const k = { 1: 'feu', 2: 'givre', 3: 'foudre' }[e.key]; if (k && state.boss?.status === 'active') attack(k); };
     document.addEventListener('keydown', onKey);
@@ -507,14 +507,34 @@
   // ---------------- butin ----------------
   async function viewLoot() {
     const { feed } = await api('/api/feed');
+    let shop = null;
+    if (ME) { try { shop = await api('/api/shop'); } catch { shop = null; } }
+    const sale = new Map((shop?.items || []).map((x) => [x.key, x]));
+    const fought = new Set(shop?.fought || []);
+    const price = (k, it) => {
+      if (!shop) return '';
+      const x = sale.get(k);
+      if (x?.owned || (ME?.items || []).includes(k)) return '<span class="buy own">✓ Possédé</span>';
+      if (x) return `<button class="buy" data-buy="${k}" ${shop.runes < x.price ? 'disabled' : ''}><span class="orbis" aria-hidden="true"></span> ${x.price}</button>`;
+      if (it.rarity === 'L') return '<span class="buy no">Butin seulement</span>';
+      return '';
+    };
     const byBoss = {};
     for (const [k, it] of Object.entries(DATA.items)) (byBoss[it.boss] = byBoss[it.boss] || []).push([k, it]);
     const order = { C: 0, R: 1, E: 2, L: 3 };
-    app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--L)">Le butin</h1><p class="soft" style="margin:0 0 18px">Par boss : 3 communs, 2 rares, 1 épique et son objet signature, garanti à ta 30ᵉ participation contre lui (dès 10 attaques, victoire ou non).</p>
+    app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--L)">Le butin</h1><p class="soft" style="margin:0 0 14px">Par boss : 3 communs, 2 rares, 1 épique et son objet signature, garanti à ta 30ᵉ participation contre lui (dès 10 attaques, victoire ou non).</p>
+      ${shop ? `<div class="card shop-bar"><span class="orbis big" aria-hidden="true"></span><div class="shop-txt"><div class="shop-h"><span class="serif">Le Comptoir des Mondes</span><span class="shop-n"><b>${fmt(shop.runes)}</b> orbis</span></div><span class="muted">Les Orbis, la seule monnaie qui passe d'un monde à l'autre. Tu en gagnes à chaque boss (jusqu'à 30) et quand un objet tombe en double. Ils achètent les communs, rares et épiques des boss que tu as déjà combattus ; les objets signature et les Éclats restent du butin.</span></div></div><div id="shopmsg"></div>` : ''}
       <div class="card" style="padding:16px 18px;margin-bottom:18px"><div class="label" style="color:var(--E)">Derniers butins rares</div><ul class="feed" style="padding-left:18px;margin:10px 0 0">${feed.map((f) => { const d = DATA.items[f.item_key] || DATA.eclats[f.item_key]; const r = DATA.items[f.item_key]?.rarity || 'M'; return `<li><b>${esc(f.pseudo)}</b> a obtenu <span style="color:var(--${r});font-weight:700">${esc(d?.name)}</span> <span class="muted">sur ${esc(DATA.bosses[f.boss_kind]?.name)}</span></li>`; }).join('') || '<li class="muted">Rien encore : à toi de jouer.</li>'}</ul></div>
-      ${Object.entries(byBoss).map(([bk, list]) => `<div class="loot-row"><div class="lname serif" style="display:flex;align-items:center;font-size:16px">${esc(DATA.bosses[bk].name)}</div>${list.sort((a, b) => order[a[1].rarity] - order[b[1].rarity]).map(([k, it]) => `<div class="it" style="border-top-color:var(--${it.rarity})" ${tipA(itemTip(k))}><img class="ico" src="${itemImg(k)}" alt="" loading="lazy"><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span></div>`).join('')}</div>`).join('')}
+      ${Object.entries(byBoss).map(([bk, list]) => `<div class="loot-row"><div class="lname serif" style="display:flex;flex-direction:column;justify-content:center;font-size:16px">${esc(DATA.bosses[bk].name)}${shop && !fought.has(bk) && !DATA.bosses[bk].special ? '<small class="muted" style="font-family:var(--sans,inherit);font-size:11px;margin-top:4px">Combats-le pour débloquer ses objets au Comptoir</small>' : ''}</div>${list.sort((a, b) => order[a[1].rarity] - order[b[1].rarity]).map(([k, it]) => `<div class="it" style="border-top-color:var(--${it.rarity})" ${tipA(itemTip(k))}><img class="ico" src="${itemImg(k)}" alt="" loading="lazy"><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span>${price(k, it)}</div>`).join('')}</div>`).join('')}
       <div class="card" style="padding:16px 18px;margin-top:8px"><div class="row"><span class="serif" style="font-size:20px">Les Éclats d'Infini</span><span class="muted" style="font-size:12px">Mythiques · 0,25 % par boss battu (1 % sur Krakâlin) · un garanti toutes les 300 participations</span></div>
         <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => `<div class="gem" ${tipA(eclatTip(k))}><img src="${itemImg(k)}" alt=""><b style="color:${e.color}">${esc(e.name)}</b><span class="muted" style="font-size:11px">${esc(e.effect)}</span></div>`).join('')}</div></div>`;
+    app.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', async () => {
+      const k = b.dataset.buy; const it = DATA.items[k];
+      if (!confirm(`Acheter ${it.name} pour ${sale.get(k).price} orbis ?`)) return;
+      b.disabled = true;
+      try { await api('/api/shop', { method: 'POST', body: { key: k } }); await loadMe(); toast(`${it.name} rejoint ta collection.`); await viewLoot(); }
+      catch (e) { $('#shopmsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; b.disabled = false; }
+    }));
   }
 
   // ---------------- classement ----------------
