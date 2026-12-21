@@ -293,3 +293,4 @@ a.lb-row:hover { background: #1f1f23; } .lb-row.me { background: #1c1c21; }
 .fc-arcane { background-image: url(img/cadre-arcane2.webp) !important; padding: 6.5% 5% 5%; }
 .cos-frame.fc-prev { width: 40px; height: 61px; border-radius: 0; padding: 0; background: center / 100% 100% no-repeat; }
 .cos-sec { margin-top: 14px; }
+.respec { display: flex; gap: 8px; align-items: baseline; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; }
