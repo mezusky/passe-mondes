@@ -141,12 +141,14 @@
   }
   // cadre cosmétique (anneau coloré autour de l'avatar)
   const frameCol = (f) => (f && DATA.cosmetics && DATA.cosmetics[f] && DATA.cosmetics[f].color) || null;
-  const frameRing = (f) => { const c = frameCol(f); return c ? `box-shadow:0 0 0 2px ${c},0 0 8px ${c}66;` : ''; };
+  const FRAME_IMG = { f_argent: 'argent', f_or: 'or', f_arcane: 'arcane' };
+  const frameCls = (f) => (FRAME_IMG[f] ? ` fr fr-${FRAME_IMG[f]}` : '');
+  const frameRing = (f) => { if (FRAME_IMG[f]) return ''; const c = frameCol(f); return c ? `box-shadow:0 0 0 2px ${c},0 0 8px ${c}66;` : ''; };
   function paintAcct() {
     const b = $('#acct'); if (!b) return;
     if (!ME) { b.className = 'acct guest'; b.innerHTML = '<span>Se connecter</span>'; return; }
     b.className = 'acct';
-    b.innerHTML = `<span class="av-s" style="${avBg(ME.hero, ME.tier)};${frameRing(ME.frame)}"><span class="dot ${isSaved(ME) ? '' : 'warn'}"></span></span><span class="nm">${esc(ME.pseudo)}<small>Niv ${ME.level} · ${isSup(ME) ? '<b style="color:#c9a8ff">♥ +25 % XP</b>' : isSaved(ME) ? 'sauvegardé' : 'non sauvegardé'}</small></span>`;
+    b.innerHTML = `<span class="av-s${frameCls(ME.frame)}" style="${avBg(ME.hero, ME.tier)};${frameRing(ME.frame)}"><span class="dot ${isSaved(ME) ? '' : 'warn'}"></span></span><span class="nm">${esc(ME.pseudo)}<small>Niv ${ME.level} · ${isSup(ME) ? '<b style="color:#c9a8ff">♥ +25 % XP</b>' : isSaved(ME) ? 'sauvegardé' : 'non sauvegardé'}</small></span>`;
     b.title = (isSaved(ME) ? 'Mon compte' : 'Mon compte : héros pas encore sauvegardé') + (isSup(ME) ? ' · bonus Soutien actif (+25 % d\'XP)' : '');
     b.classList.toggle('sup', isSup(ME));
   }
@@ -172,7 +174,7 @@
     }
     const m = ME; const L = m.linked;
     const links = [L.twitch && 'Twitch', L.discord && 'Discord', L.google && 'Google', L.login && 'Identifiant'].filter(Boolean);
-    pop.innerHTML = `<div style="display:flex;gap:10px;align-items:center"><span class="av-s" style="${avBg(m.hero, m.tier)};width:40px;height:40px;${frameRing(m.frame)}"></span>
+    pop.innerHTML = `<div style="display:flex;gap:10px;align-items:center"><span class="av-s${frameCls(m.frame)}" style="${avBg(m.hero, m.tier)};width:40px;height:40px;${frameRing(m.frame)}"></span>
         <div style="flex:1;min-width:0"><div class="serif" style="font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.pseudo)}</div><div class="muted" style="font-size:12px">Niveau ${m.level} · ${esc(m.tierName)} · <span class="orbis" aria-hidden="true"></span> ${fmt(m.runes || 0)}</div></div>
         <a class="btn small" href="#fiche" id="gofiche" style="text-decoration:none">Ma fiche</a></div>
       ${isSaved(m)
@@ -533,7 +535,7 @@
         const act = c.owned ? (worn ? `<button class="buy own" data-unequip="${c.type}">✓ Porté · retirer</button>` : `<button class="buy" data-equip="${c.key}" data-slot="${c.type}">Porter</button>`)
           : c.unlocked ? `<button class="buy" data-cbuy="${c.key}" ${shop.runes < c.price ? 'disabled' : ''}><span class="orbis" aria-hidden="true"></span> ${c.price}</button>`
           : `<span class="buy no">🔒 ${esc(c.reqText)}</span>`;
-        const look = c.type === 'frame' ? `<span class="cos-frame" style="box-shadow:0 0 0 3px ${c.color},0 0 12px ${c.color}88"></span>` : `<span class="cos-title">« ${esc(c.name)} »</span>`;
+        const look = c.type === 'frame' ? (FRAME_IMG[c.key] ? `<span class="cos-frame${frameCls(c.key)}"></span>` : `<span class="cos-frame" style="box-shadow:0 0 0 3px ${c.color},0 0 12px ${c.color}88"></span>`) : `<span class="cos-title">« ${esc(c.name)} »</span>`;
         return `<div class="cos ${c.owned ? 'have' : ''} ${c.unlocked || c.owned ? '' : 'locked'}">${look}<b>${c.type === 'frame' ? esc(c.name) : 'Titre'}</b>${act}</div>`;
       };
       return `<div class="cos-wrap"><div class="loot-sec"><h2 style="color:#f3dfa6">Titres et cadres</h2><p class="muted">Rien qui change le combat : juste du style, visible sur ta fiche et dans le classement.</p></div>
@@ -552,7 +554,7 @@
     for (const [k, it] of Object.entries(DATA.items)) (byBoss[it.boss] = byBoss[it.boss] || []).push([k, it]);
     const order = { C: 0, R: 1, E: 2, L: 3 };
     app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--L)">Le butin</h1><p class="soft" style="margin:0 0 14px">Ce que tu peux gagner sur les boss, et ce que tu peux t'offrir avec tes orbis.</p>
-      ${shop ? `<div class="card shop-bar"><span class="orbis big" aria-hidden="true"></span><div class="shop-txt"><div class="shop-h"><span class="serif">Le Comptoir des Mondes</span><span class="shop-n"><b>${fmt(shop.runes)}</b> orbis</span></div><span class="muted">Les Orbis, la seule monnaie qui passe d'un monde à l'autre. Tu en gagnes à chaque boss (jusqu'à 30) et quand un objet tombe en double. Ils achètent les communs, rares et épiques des boss que tu as déjà combattus ; les objets signature et les Éclats restent du butin.</span></div></div><div id="shopmsg"></div>` : ''}
+      ${shop ? `<div class="card shop-bar"><span class="merchant" role="img" aria-label="Le marchand du Comptoir, un raton laveur encapuchonné qui montre une pièce Orbis"></span><div class="shop-txt"><div class="shop-h"><span class="serif">Le Comptoir des Mondes</span><span class="shop-n"><b>${fmt(shop.runes)}</b> orbis</span></div><span class="muted">Les Orbis, la seule monnaie qui passe d'un monde à l'autre. Tu en gagnes à chaque boss (jusqu'à 30) et quand un objet tombe en double. Ils achètent les communs, rares et épiques des boss que tu as déjà combattus ; les objets signature et les Éclats restent du butin.</span></div></div><div id="shopmsg"></div>` : ''}
       <div class="loot-sec"><h2 style="color:var(--text)">Objets des boss</h2><p class="muted">Par boss : 3 communs, 2 rares, 1 épique et son objet signature, garanti à ta 30ᵉ participation contre lui (dès 10 attaques, victoire ou non).</p></div>
       ${Object.entries(byBoss).map(([bk, list]) => `<div class="loot-row"><div class="lname serif" style="display:flex;flex-direction:column;justify-content:center;font-size:16px">${esc(DATA.bosses[bk].name)}${shop && !fought.has(bk) && !DATA.bosses[bk].special ? '<small class="muted" style="font-family:var(--sans,inherit);font-size:11px;margin-top:4px">Combats-le pour débloquer ses objets au Comptoir</small>' : ''}</div>${list.sort((a, b) => order[a[1].rarity] - order[b[1].rarity]).map(([k, it]) => `<div class="it" style="border-top-color:var(--${it.rarity})" ${tipA(itemTip(k))}><img class="ico" src="${itemImg(k)}" alt="" loading="lazy"><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span>${price(k, it)}</div>`).join('')}</div>`).join('')}
       ${shop ? cosmeticsBlock() : ''}
@@ -579,7 +581,7 @@
     app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--feu)">Classement des héros</h1><p class="soft" style="margin:0 0 14px">Clique sur un héros pour voir sa fiche : équipement, collection, Éclats et exploits.</p>
       <div class="card lb">${players.length ? `<div class="lb-row lb-head muted"><span>#</span><span></span><span>Héros</span><span>Niveau</span><span>Puissance</span><span class="lb-b">Boss</span></div>` + players.map((p, i) => `<a class="lb-row ${p.id === meId ? 'me' : ''}" href="#heros/${encodeURIComponent(p.id)}">
         <span class="lb-n" style="${i < 3 ? `color:${['var(--L)', '#c9ced6', '#c98a55'][i]}` : ''}">${i + 1}</span>
-        <span class="av t${p.tier}" style="${frameRing(p.frame)}"><i style="background-image:url(${heroImg(p.hero, p.tier)})"></i></span>
+        <span class="av t${p.tier}${frameCls(p.frame)}" style="${frameRing(p.frame)}"><i style="background-image:url(${heroImg(p.hero, p.tier)})"></i></span>
         <span class="lb-p"><span><b>${esc(p.pseudo)}</b>${p.supporter ? ' <span style="color:#b58cff" title="Soutien">♥</span>' : ''}${p.eclats === 6 ? ` <span style="color:var(--L);font-size:12px">· ${p.hero === 'fille' ? 'Maîtresse' : 'Maître'} des Mondes</span>` : ''}</span><small class="muted">${p.title ? `<span class="cos-title sm">${esc(p.title)}</span> · ` : ''}${esc(p.tierName)}${p.eclats && p.eclats < 6 ? ` · <span style="color:var(--M)">${p.eclats} Éclat${p.eclats > 1 ? 's' : ''}</span>` : ''}</small></span>
         <span>${p.level}</span><span style="color:var(--L);font-weight:700">${fmt(p.power)}</span><span class="lb-b muted">${p.bosses_done}</span></a>`).join('') : '<div class="muted" style="padding:16px">Personne encore.</div>'}</div>`;
   }
