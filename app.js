@@ -251,7 +251,7 @@
       const mechanic = rot ? 'Toutes les 10 min, elle change d\'humeur et de faiblesse. Dès que quelqu\'un la trouve, elle s\'entoure de la couleur de l\'élément.' : b.mechanic;
       const mine = state.mine || { attacks: 0, damage: 0 };
       const ends = alive ? timeLeft(b.endsAt) : b.status === 'dead' ? 'Vaincu !' : 'Il s\'est enfui…';
-      const news = !store.get('pm_news_orbis') ? `<div class="news" id="news"><span class="orbis big" aria-hidden="true"></span><div><b>Nouveau : les Orbis !</b> <span class="soft">Gagne-les en combattant (jusqu'à 30 par boss) et dépense-les en objets au <a href="#butin">Comptoir des Mondes</a>, ou en titres et cadres sur ta fiche.</span></div><button class="news-x" id="newsx" aria-label="Fermer">×</button></div>` : '';
+      const news = !store.get('pm_news_orbis') ? `<div class="news" id="news"><span class="orbis big" aria-hidden="true"></span><div><b>Nouveau : les Orbis !</b> <span class="soft">Gagne-les en combattant (à chaque boss) et dépense-les en objets au <a href="#butin">Comptoir des Mondes</a>, ou en titres et cadres sur ta fiche.</span></div><button class="news-x" id="newsx" aria-label="Fermer">×</button></div>` : '';
       app.innerHTML = `${news}
       <div class="fight">
         <section class="card boss-card" aria-label="Boss du moment">
@@ -319,6 +319,7 @@
         state = { ...state, boss: r.boss, mine: r.mine };
         render();
         showNumbers(r.results || []); myCrits += (r.results || []).filter((x) => x.crit).length;
+        if (r.results?.some((x) => x.luck)) toast('Coup de chance : un butin de plus t\'attend si le boss tombe !');
         if (r.reward) showReward(r.reward);
         if (r.results?.some((x) => x.discovered)) toast(`Tu as découvert la faiblesse : ${EL[r.results.find((x) => x.discovered).el]} !`);
       } catch (e) { $('#rew') && ($('#rew').innerHTML = `<div class="msg err">${esc(e.message)}</div>`); }
@@ -346,7 +347,7 @@
       const stat = (v, l) => `<div class="rc-s"><b>${v}</b><span>${l}</span></div>`;
       $('#rew').innerHTML = `<div class="recap"><div class="rc-h"><span class="serif">Victoire !</span><span class="muted">${esc(state.boss?.name || '')} est tombé</span></div>
         <div class="rc-l">Ton combat</div>
-        <div class="rc-row">${stat(fmt(mine.damage), 'dégâts')}${stat(mine.attacks, 'attaques')}${myCrits ? stat(myCrits, 'critiques') : ''}${rank ? stat(`${rank}<sup>${rank === 1 ? 'er' : 'e'}</sup>`, 'au classement') : ''}</div>
+        <div class="rc-row">${stat(fmt(mine.damage), 'dégâts')}${stat(mine.attacks, 'attaques')}${myCrits ? stat(myCrits, 'critiques') : ''}${rank ? stat(`${rank}<sup>${rank === 1 ? 'er' : 'e'}</sup>`, 'au classement') : ''}${rw.champion ? stat('👑', 'Champion') : ''}</div>
         <div class="rc-l">Tes gains</div>
         <div class="rc-row">${stat(`+${fmt(rw.xp)}`, 'XP')}${rw.runes ? stat(`<span class="orbis" aria-hidden="true"></span> +${rw.runes}`, 'orbis') : ''}${rw.levels ? stat(`+${rw.levels}`, rw.levels > 1 ? 'niveaux' : 'niveau') : ''}</div>
         ${items ? `<div class="rc-l">Ton butin</div><div class="inv">${items}</div>` : '<div class="muted" style="font-size:13px">Pas de butin cette fois (il faut 10 attaques).</div>'}
@@ -496,6 +497,20 @@
         : `<div class="slot ${it ? 'full' : ''}" style="${style}" ${it ? tipA(itemTip(k)) : ''}>${inner}</div>`;
     };
     const steps = (k) => !own || !m.points ? '' : [1, 5, 10].filter((n) => n <= m.points && m.stats[k] + n <= 100).map((n) => `<button class="btn small" data-st="${k}" data-n="${n}">+${n}</button>`).join('');
+    const TALENTS = [
+      { k: 'force', n: 'Force', c: 'var(--feu)', img: 'force', base: '+1 % de dégâts par point. Plus de dégâts, plus d\'XP, d\'orbis et de butin rare.', p: [
+        [25, 'Premier sang', 'Ta première attaque sur chaque boss fait double dégâts.'],
+        [50, 'Achèvement', '+25 % de dégâts quand le boss est sous 25 % de vie.'],
+        [100, 'Champion', 'Dans le top 3 des dégâts d\'un boss vaincu : +1 butin et +10 orbis.']] },
+      { k: 'precision', n: 'Précision', c: 'var(--givre)', img: 'prec', base: '+0,4 % de critique par point.', p: [
+        [25, 'Œil vif', 'Ton premier coup sur la bonne faiblesse est toujours critique.'],
+        [50, 'Frappe nette', 'Tes critiques font ×2,5 et rapportent 1 orbis chacun.'],
+        [100, 'Coup de chance', 'Chaque critique a 5 % de chance de te donner un butin de plus si le boss tombe.']] },
+      { k: 'fortune', n: 'Fortune', c: 'var(--L)', img: 'fort', base: 'Butin plus rare à chaque point.', p: [
+        [25, 'Recycleur', 'Tes doublons rapportent 50 % d\'orbis en plus.'],
+        [50, 'Bourse pleine', '+10 % sur tous tes orbis.'],
+        [100, 'Main heureuse', 'Les Éclats d\'Infini arrivent deux fois plus vite.']] },
+    ];
     const counts = ['L', 'E', 'R', 'C'].map((r) => [r, m.items.filter((k) => DATA.items[k].rarity === r).length]).filter(([, n]) => n);
     const left = `
       <div style="display:flex;flex-direction:column;gap:12px">
@@ -524,9 +539,13 @@
         ${exploits}
         <div class="card acc" style="--acc:var(--L);padding:16px 18px"><div class="row"><div class="label">Équipement</div><div class="muted" style="font-size:12px">${esc(bonusTxt(m.bonus))}</div></div>
           <div class="grid-slots" style="margin-top:12px">${DATA.slots.map(slot).join('')}</div></div>
-        <div class="card acc" style="--acc:var(--feu);padding:16px 18px"><div class="row"><div class="label">Statistiques</div><div style="font-size:13px">${own ? (m.points ? `<b style="color:var(--L)">${m.points} point${m.points > 1 ? 's' : ''} à placer</b>` : '<span class="muted">1 point par niveau</span>') : ''}</div></div>
-          ${[['force', 'Force', '+1 % de dégâts par point · plus de dégâts = plus d\'XP et d\'orbis'], ['precision', 'Précision', '+0,4 % de critique par point'], ['fortune', 'Fortune', '+0,2 % de butin rare et +0,3 % d\'orbis par point']].map(([k, n, d]) => `<div class="stat" style="margin-top:10px"><b>${n}</b><span class="muted" style="font-size:12px">${d}</span><span class="v" style="color:${{ force: 'var(--feu)', precision: 'var(--givre)', fortune: 'var(--L)' }[k]}">${m.stats[k]}</span>${steps(k)}</div>`).join('')}
-          ${own && (m.stats.force + m.stats.precision + m.stats.fortune) ? `<div class="respec"><button type="button" class="lnk" id="respec">Redistribuer mes points</button><span class="muted">${m.respecCost ? `${m.respecCost} orbis` : 'gratuit la première fois'}</span></div>` : ''}</div>
+        <div class="card acc talents" style="--acc:var(--feu);padding:16px 18px"><div class="row"><div class="label">Talents</div><div style="font-size:13px">${own ? (m.points ? `<b style="color:var(--L)">${m.points} point${m.points > 1 ? 's' : ''} à placer</b>` : '<span class="muted">1 point par niveau</span>') : ''}</div></div>
+          <div class="tree">${TALENTS.map((t) => { const v = m.stats[t.k]; return `<div class="path" style="--c:${t.c}"><div class="ph"><span class="n">${t.n}</span><span class="v">${v}</span></div>
+            <div class="pbase">${t.base}</div><div class="pbar"><i style="width:${v}%"></i></div>
+            ${steps(t.k) ? `<div class="pbtns">${steps(t.k)}</div>` : ''}
+            <div class="steps">${t.p.map(([lv, name, txt], i) => `<div class="pst ${v >= lv ? 'on' : 'off'}"><img src="img/medaille-${t.img}-${lv}.webp" alt="" loading="lazy"><div class="pt"><b>${name}<span>${lv}</span></b><small>${txt}</small></div></div>`).join('')}</div></div>`; }).join('')}</div>
+          <div class="tfoot"><span class="muted">199 points au maximum : seules deux voies peuvent atteindre 100.</span>
+          ${own && (m.stats.force + m.stats.precision + m.stats.fortune) ? `<span class="respec"><button type="button" class="lnk" id="respec">Redistribuer mes points</button><span class="muted">${m.respecCost ? `${m.respecCost} orbis` : 'gratuit'}</span></span>` : ''}</div></div>
         <div class="card acc" style="--acc:var(--M);padding:16px 18px"><div class="row"><div class="label">Éclats d'Infini</div><div class="muted" style="font-size:12px">${m.eclats.length} / 6${m.eclats.length === 6 ? ' · Cœur des Mondes réuni' : ''}</div></div>
           ${m.eclats.length === 6 ? `<div style="text-align:center;margin-top:10px"><img src="img/objets/coeur_des_mondes.webp" alt="Le Cœur des Mondes" style="width:170px;height:170px;object-fit:contain"><div class="serif" style="font-size:16px">Le Cœur des Mondes</div></div>` : ''}
           <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => { const on = m.eclats.includes(k); return `<div class="gem ${on ? '' : 'off'}" ${tipA(eclatTip(k, on))}><img src="${itemImg(k)}" alt=""><span style="color:${on ? e.color : 'var(--muted)'};font-weight:700">${on ? esc(e.name) : '???'}</span></div>`; }).join('')}</div></div>
@@ -609,7 +628,7 @@
     for (const [k, it] of Object.entries(DATA.items)) (byBoss[it.boss] = byBoss[it.boss] || []).push([k, it]);
     const order = { C: 0, R: 1, E: 2, L: 3 };
     app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--L)">Le butin</h1><p class="soft" style="margin:0 0 14px">Ce que tu peux gagner sur les boss, et ce que tu peux t'offrir avec tes orbis.</p>
-      ${shop ? `<div class="card shop-bar"><span class="merchant" role="img" aria-label="Le marchand du Comptoir, un raton laveur encapuchonné qui montre une pièce Orbis"></span><div class="shop-txt"><div class="shop-h"><span class="serif">Le Comptoir des Mondes</span><span class="shop-n"><b>${fmt(shop.runes)}</b> orbis</span></div><span class="muted">Les Orbis, la seule monnaie qui passe d'un monde à l'autre. Tu en gagnes à chaque boss (jusqu'à 30, davantage avec la Fortune) et quand un objet tombe en double. Ils achètent les communs, rares et épiques des boss que tu as déjà combattus ; les objets signature et les Éclats restent du butin. Les titres et cadres t'attendent sur <a href="#fiche">ta fiche</a>.</span></div></div><div id="shopmsg"></div>` : ''}
+      ${shop ? `<div class="card shop-bar"><span class="merchant" role="img" aria-label="Le marchand du Comptoir, un raton laveur encapuchonné qui montre une pièce Orbis"></span><div class="shop-txt"><div class="shop-h"><span class="serif">Le Comptoir des Mondes</span><span class="shop-n"><b>${fmt(shop.runes)}</b> orbis</span></div><span class="muted">Les Orbis, la seule monnaie qui passe d'un monde à l'autre. Tu en gagnes à chaque boss (davantage si tu tapes fort, et avec certains talents) et quand un objet tombe en double. Ils achètent les communs, rares et épiques des boss que tu as déjà combattus ; les objets signature et les Éclats restent du butin. Les titres et cadres t'attendent sur <a href="#fiche">ta fiche</a>.</span></div></div><div id="shopmsg"></div>` : ''}
       <div class="loot-sec"><h2 style="color:var(--text)">Objets des boss</h2><p class="muted">Par boss : 3 communs, 2 rares, 1 épique et son objet signature, garanti à ta 30ᵉ participation contre lui (dès 10 attaques, victoire ou non).</p></div>
       ${Object.entries(byBoss).map(([bk, list]) => `<div class="loot-row"><div class="lname serif" style="display:flex;flex-direction:column;justify-content:center;font-size:16px">${esc(DATA.bosses[bk].name)}${shop && !fought.has(bk) && !DATA.bosses[bk].special ? '<small class="muted" style="font-family:var(--sans,inherit);font-size:11px;margin-top:4px">Combats-le pour débloquer ses objets au Comptoir</small>' : ''}</div>${list.sort((a, b) => order[a[1].rarity] - order[b[1].rarity]).map(([k, it]) => `<div class="it" style="border-top-color:var(--${it.rarity})" ${tipA(itemTip(k))}><img class="ico" src="${itemImg(k)}" alt="" loading="lazy"><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span>${price(k, it)}</div>`).join('')}</div>`).join('')}
       <div class="card" style="padding:16px 18px;margin-top:8px"><div class="row"><span class="serif" style="font-size:20px">Les Éclats d'Infini</span><span class="muted" style="font-size:12px">Mythiques · 0,25 % par boss battu (1 % sur Krakâlin) · un garanti toutes les 300 participations</span></div>
