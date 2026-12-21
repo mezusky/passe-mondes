@@ -379,12 +379,21 @@
       const look = c.type === 'frame' ? (FRAME_IMG[c.key] ? `<span class="cos-frame fc-prev fc-${FRAME_IMG[c.key]}"></span>` : `<span class="cos-frame" style="box-shadow:0 0 0 3px ${c.color},0 0 12px ${c.color}88"></span>`) : `<span class="cos-title">« ${esc(c.name)} »</span>`;
       return `<div class="cos ${c.owned ? 'have' : ''} ${c.unlocked || c.owned ? '' : 'locked'}">${look}${c.type === 'frame' ? `<b>${esc(c.name)}</b>` : ''}${act}</div>`;
     };
-    const mine = (t) => list.filter((c) => c.type === t).sort((a, b) => (b.owned - a.owned) || ((b.unlocked ? 1 : 0) - (a.unlocked ? 1 : 0)));
+    const GROUPS = [
+      ['frame', 'Cadres', 'Autour de ton portrait sur la fiche. Ils se méritent au fil des victoires.'],
+      ['route', 'Le chemin du Passe-Monde', 'Des titres qui racontent ta progression, de ta première victoire à la légende.'],
+      ['boss', 'Trophées de boss', 'Bats chaque boss au moins une fois pour débloquer son titre.'],
+      ['fidelite', 'Fidélité', "Pour celles et ceux qui répondent présent, victoire ou non (combats d'au moins 10 attaques)."],
+      ['collection', 'Collection', 'Pour les chasseurs de butin.'],
+    ];
+    const have = list.filter((c) => c.owned).length;
+    const sec = ([g, label, sub]) => { const items = list.filter((c) => (c.g || (c.type === 'frame' ? 'frame' : 'route')) === g); if (!items.length) return '';
+      const got = items.filter((c) => c.owned).length;
+      return `<div class="cos-sec"><div class="row"><div class="label" style="font-size:11px;color:#f3dfa6">${label}</div><span class="muted" style="font-size:11px">${got} / ${items.length}</span></div><p class="muted" style="font-size:12px;margin:2px 0 8px">${sub}</p><div class="cos-grid">${items.map(card).join('')}</div></div>`; };
     return `<div class="row"><div class="serif" style="font-size:20px;color:#f3dfa6">Titres et cadres</div><div style="font-size:13px"><span class="orbis" aria-hidden="true"></span> <b>${fmt(shop.runes)}</b> <span class="muted">orbis</span></div></div>
-      <p class="muted" style="font-size:12px;margin:6px 0 10px">Rien qui change le combat : juste du style, visible sur ta fiche et dans le classement.</p>
+      <p class="muted" style="font-size:12px;margin:6px 0 10px">Rien qui change le combat : ce sont des marques de ton parcours, visibles sur ta fiche et dans le classement. Tu en as <b style="color:var(--text)">${have}</b> sur ${list.length}.</p>
       <div id="looksmsg"></div>
-      <div class="label" style="font-size:10px;margin-bottom:6px">Cadres</div><div class="cos-grid">${mine('frame').map(card).join('')}</div>
-      <div class="label" style="font-size:10px;margin:12px 0 6px">Titres</div><div class="cos-grid">${mine('title').map(card).join('')}</div>`;
+      ${GROUPS.map(sec).join('')}`;
   };
 
   async function viewSheet() {
