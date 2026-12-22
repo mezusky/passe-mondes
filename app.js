@@ -291,15 +291,15 @@
             <div class="row"><div><div class="serif" style="font-size:28px">${esc(b.name)}</div><div class="soft" style="font-size:14px">${esc(b.title)}${b.phases > 1 ? ` · phase ${b.phase}/2` : ''}</div>${b.special ? '<div style="color:var(--L);font-size:13px;font-weight:700;margin-top:4px">✦ Boss spécial · XP doublée · un butin en plus</div>' : ''}${b.wounded ? '<div style="color:#ff8a8a;font-size:13px;font-weight:700;margin-top:4px">✚ Revient blessé : il s\'est enfui la dernière fois, il a 25 % de PV en moins</div>' : ''}${state.event ? `<div style="color:var(--givre);font-size:13px;font-weight:700;margin-top:4px">✦ ${esc(state.event.label)} jusqu'au ${new Date(state.event.until).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>` : ''}</div>
               <div style="text-align:right;font-size:13px" class="muted">${ends}<br>${fmt(b.participants)} joueur${b.participants > 1 ? 's' : ''}</div></div>
             <div class="bar"><div style="width:${pct}%"></div></div>
-            <div class="row" style="font-size:12px"><span class="muted">${fmt(b.hp)} / ${fmt(b.hpMax)} PV</span><span>Faiblesse : ${weakRow}</span></div>
+            <div class="row" style="font-size:12px"><span class="muted">${fmt(b.hp)} / ${fmt(b.hpMax)} PV</span>${alive || b.weakness || b.noWeak ? `<span>Faiblesse : ${weakRow}</span>` : ''}</div>
             ${b.guardHp > 0 ? `<div class="label" style="color:var(--givre)">Gardes à abattre d'abord : ${fmt(b.guardHp)} PV</div>` : ''}
             ${alive && !store.get('pm_help_combat') && !mine.attacks ? coachHtml() : ''}
             ${alive && mine.attacks && !store.get('pm_help_combat') ? (store.set('pm_help_combat', '1'), '') : ''}
             ${alive ? `<div class="attacks">${['feu', 'givre', 'foudre'].map((e, i) => `<button class="atk ${e}" data-el="${e}" type="button">${EL[e]}<kbd>${i + 1}</kbd><span class="cd"></span></button>`).join('')}</div>
             <div class="row" style="font-size:13px"><span class="muted">Tes attaques comptées : <b style="color:var(--text)">${mine.attacks}</b> / ${DATA.rules.attackCap} · dégâts : ${fmt(mine.damage)}</span>${b.heals ? `<span style="color:#5be38a">Attention : ${EL[b.heals]} le soigne</span>` : ''}</div>`
             : `<div class="msg">${b.status === 'dead' ? 'Le boss est tombé ! L\'XP et le butin ont été distribués : regarde ta fiche.' : 'Le boss s\'est enfui. Tu gardes l\'XP de participation, ton effort compte pour son objet garanti, et il reviendra blessé.'}</div>`}
-            ${!ME ? '<div class="muted" style="font-size:13px">Pas encore de héros ? Attaque quand même : il est créé à ta première attaque, tu le personnaliseras après.</div>' : ''}
-            <div class="muted" style="font-size:13px">${esc(mechanic)}</div>
+            ${!ME && alive ? '<div class="muted" style="font-size:13px">Pas encore de héros ? Attaque quand même : il est créé à ta première attaque, tu le personnaliseras après.</div>' : ''}
+            <div class="muted" style="font-size:13px">${alive ? esc(mechanic) : 'Prochain boss : il arrive avec la prochaine vidéo de la chaîne.'}</div>
             <div id="rew"></div>
           </div>
         </section>
