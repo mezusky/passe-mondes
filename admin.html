@@ -46,6 +46,7 @@
     <label class="soft" style="font-size:13px"><input id="errant" type="checkbox"> Un petit boss errant entre deux vidéos (24 h, moitié moins d'XP)</label>
     <div class="row-btn"><input id="hnote" maxlength="160" placeholder="Ton mot aux joueurs, affiché à côté du boss (facultatif)" style="flex:1;min-width:200px"><button class="btn small" id="hnotego">Afficher</button></div>
     <div id="vstats" class="soft" style="font-size:14px">Entre ta clé admin pour voir tes chiffres.</div>
+    <div id="story" class="soft" style="font-size:14px" hidden><b>À lire dans ta vidéo :</b> <span id="storyt"></span> <button class="btn small" id="storyc">Copier</button></div>
     <button class="btn" id="spec" style="border-color:var(--L);color:var(--L)">✦ Boss spécial</button>
     <div class="row-btn" style="align-items:center"><select id="evm" style="width:auto"><option value="2">XP ×2</option><option value="3">XP ×3</option></select><input id="evd" type="number" min="1" max="14" value="3" style="width:80px"> <span class="soft" style="font-size:13px">jours</span><input id="evl" placeholder="Nom (ex. Les Fêtes des Mondes)" style="flex:1;min-width:160px"></div>
     <div class="row-btn"><button class="btn small" id="evgo">Lancer l'événement XP</button><button class="btn small" id="evstop">Arrêter l'événement</button></div>
@@ -175,7 +176,7 @@ async function loadVideos(refresh) {
   if (!$('#key').value) return;
   const j = await call('/api/admin/auto' + (refresh ? '?refresh=1' : ''), 'GET');
   if (!j) return;
-  $('#auto').checked = j.on; $('#errant').checked = !!j.errant; $('#hnote').value = j.note || '';
+  $('#auto').checked = j.on; $('#errant').checked = !!j.errant; $('#hnote').value = j.note || ''; $('#story').hidden = !j.story; $('#storyt').textContent = j.story || '';
   const st = j.stats; let html = '';
   if (st) {
     // repère simple : la nouvelle vidéo comparée à ce que tes vidéos font d'habitude au total
@@ -193,6 +194,7 @@ $('#key').addEventListener('change', () => loadVideos(false));
 loadVideos(false);
 $('#auto').onchange = async () => { const j = await call('/api/admin/auto', 'POST', { on: $('#auto').checked }); if (j) { status(j.message, true); loadVideos(false); } };
 $('#errant').onchange = async () => { const j = await call('/api/admin/errant', 'POST', { on: $('#errant').checked }); if (j) status(j.message, true); };
+$('#storyc').onclick = async () => { try { await navigator.clipboard.writeText($('#storyt').textContent); status('Chronique copiée.', true); } catch { status('Copie impossible : sélectionne le texte.', false); } };
 $('#hnotego').onclick = async () => { const j = await call('/api/admin/note', 'POST', { note: $('#hnote').value }); if (j) status(j.message, true); };
 $('#evgo').onclick = async () => { const j = await call('/api/admin/event', 'POST', { mult: $('#evm').value, days: $('#evd').value, label: $('#evl').value || undefined }); if (j) status(j.message, true); };
 $('#evstop').onclick = async () => { const j = await call('/api/admin/event', 'POST', { days: 0 }); if (j) status(j.message, true); };
