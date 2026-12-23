@@ -266,7 +266,7 @@
     let queue = []; let sending = false; let lastClick = 0; let myCrits = 0;
     const render = () => {
       const b = state.boss;
-      if (!b) { app.innerHTML = `<div class="card" style="padding:28px"><h2 style="margin:0 0 8px">Aucun boss pour l'instant</h2><p class="soft">Un nouveau boss arrive avec chaque nouvelle vidéo de la chaîne. Reviens bientôt !</p>${state.latestVideo ? `<a class="vid" href="https://www.youtube.com/watch?v=${encodeURIComponent(state.latestVideo.id)}" target="_blank" rel="noopener" style="max-width:360px;margin-top:14px"><img src="https://i.ytimg.com/vi/${encodeURIComponent(state.latestVideo.id)}/mqdefault.jpg" alt=""><b>${esc(state.latestVideo.title)}</b></a>` : ''}</div>`; return; }
+      if (!b) { app.innerHTML = `<div class="card" style="padding:28px"><h2 style="margin:0 0 8px">Aucun boss pour l'instant</h2><p class="soft">${nextBoss()}</p>${state.latestVideo ? `<a class="vid" href="https://www.youtube.com/watch?v=${encodeURIComponent(state.latestVideo.id)}" target="_blank" rel="noopener" style="max-width:360px;margin-top:14px"><img src="https://i.ytimg.com/vi/${encodeURIComponent(state.latestVideo.id)}/mqdefault.jpg" alt=""><b>${esc(state.latestVideo.title)}</b></a>` : ''}</div>`; return; }
       const alive = b.status === 'active';
       const pct = Math.max(0, (b.hp / b.hpMax) * 100);
       const weak = b.noWeak ? '<span class="chip unk">Aucune</span> <span class="muted">tous les éléments se valent</span>' : b.weakness ? `<span class="chip ${b.weakness.el}">${EL[b.weakness.el]}</span> <span class="muted">${b.weakness.viaEsprit ? 'vue grâce à ton Éclat de l\'Esprit' : 'découverte par ' + esc(b.weakness.by)}</span>` : '<span class="chip unk">???</span> <span class="muted">à découvrir : essaie les trois éléments</span>';
@@ -291,7 +291,7 @@
           </div>
           <div class="boss-info">
             ${b.video ? `<div class="muted" style="font-size:13px">Réveillé par la vidéo <a href="${esc(b.video.url)}" target="_blank" rel="noopener" style="color:var(--text);font-weight:600">« ${esc(b.video.title)} »</a></div>` : ''}
-            <div class="row"><div><div class="serif" style="font-size:28px">${esc(b.name)}</div><div class="soft" style="font-size:14px">${esc(b.title)}${b.phases > 1 ? ` · phase ${b.phase}/2` : ''}</div>${b.special ? '<div style="color:var(--L);font-size:13px;font-weight:700;margin-top:4px">✦ Boss spécial · XP doublée · un butin en plus</div>' : ''}${b.wounded ? '<div style="color:#ff8a8a;font-size:13px;font-weight:700;margin-top:4px">✚ Revient blessé : il s\'est enfui la dernière fois, il a 25 % de PV en moins</div>' : ''}${state.event ? `<div style="color:var(--givre);font-size:13px;font-weight:700;margin-top:4px">✦ ${esc(state.event.label)} · XP ×${Number(state.event.mult) || 2} jusqu'au ${new Date(state.event.until).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>` : ''}</div>
+            <div class="row"><div><div class="serif" style="font-size:28px">${esc(b.name)}</div><div class="soft" style="font-size:14px">${esc(b.title)}${b.phases > 1 ? ` · phase ${b.phase}/2` : ''}</div>${b.special ? '<div style="color:var(--L);font-size:13px;font-weight:700;margin-top:4px">✦ Boss spécial · XP doublée · un butin en plus</div>' : ''}${b.errant ? '<div class="soft" style="font-size:13px;margin-top:4px">Boss errant : plus petit, il rapporte moitié moins d\'XP et d\'orbis. Il part si une nouvelle vidéo sort.</div>' : ''}${b.wounded ? '<div style="color:#ff8a8a;font-size:13px;font-weight:700;margin-top:4px">✚ Revient blessé : il s\'est enfui la dernière fois, il a 25 % de PV en moins</div>' : ''}${state.event ? `<div style="color:var(--givre);font-size:13px;font-weight:700;margin-top:4px">✦ ${esc(state.event.label)} · XP ×${Number(state.event.mult) || 2} jusqu'au ${new Date(state.event.until).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>` : ''}</div>
               <div style="text-align:right;font-size:13px" class="muted">${ends}<br>${fmt(b.participants)} joueur${b.participants > 1 ? 's' : ''}</div></div>
             <div class="bar"><div style="width:${pct}%"></div></div>
             <div class="row" style="font-size:12px"><span class="muted">${fmt(b.hp)} / ${fmt(b.hpMax)} PV</span>${alive || b.weakness || b.noWeak ? `<span>Faiblesse : ${weakRow}</span>` : ''}</div>
@@ -300,9 +300,10 @@
             ${alive && mine.attacks && !store.get('pm_help_combat') ? (store.set('pm_help_combat', '1'), '') : ''}
             ${alive ? `<div class="attacks">${['feu', 'givre', 'foudre'].map((e, i) => `<button class="atk ${e}" data-el="${e}" type="button">${EL[e]}<kbd>${i + 1}</kbd><span class="cd"></span></button>`).join('')}</div>
             <div class="row" style="font-size:13px"><span class="muted">Tes attaques comptées : <b style="color:var(--text)">${mine.attacks}</b> / ${DATA.rules.attackCap} · dégâts : ${fmt(mine.damage)}</span>${b.heals ? `<span style="color:#5be38a">Attention : ${EL[b.heals]} le soigne</span>` : ''}</div>`
-            : `<div class="msg">${b.status === 'dead' ? 'Le boss est tombé ! L\'XP et le butin ont été distribués : regarde ta fiche.' : 'Le boss s\'est enfui. Tu gardes l\'XP de participation, ton effort compte pour son objet garanti, et il reviendra blessé.'}</div>`}
+            : `<div class="msg">${b.status === 'dead' ? 'Le boss est tombé ! L\'XP et le butin ont été distribués : regarde ta fiche.' : b.errant ? 'Le boss errant est reparti. Tu gardes l\'XP de participation.' : 'Le boss s\'est enfui. Tu gardes l\'XP de participation, ton effort compte pour son objet garanti, et il reviendra blessé.'}</div>`}
+            ${alive ? goal(mine, b) : ''}
             ${!ME && alive ? '<div class="muted" style="font-size:13px">Pas encore de héros ? Attaque quand même : il est créé à ta première attaque, tu le personnaliseras après.</div>' : ''}
-            <div class="muted" style="font-size:13px">${alive ? esc(mechanic) : 'Prochain boss : il arrive avec la prochaine vidéo de la chaîne.'}</div>
+            <div class="muted" style="font-size:13px">${alive ? esc(mechanic) : nextBoss()}</div>
             <div id="rew"></div>
           </div>
         </section>
@@ -311,6 +312,7 @@
             <ol class="top">${(b.top || []).map((p) => `<li>${esc(p.pseudo)} <span>${fmt(p.damage)}</span></li>`).join('') || '<li class="muted">Personne encore. Sois le premier !</li>'}</ol></div>
           ${state.latestVideo ? `<div class="card"><div class="label" style="color:#ff4d5e">Dernière vidéo</div>
             <a class="vid" href="https://www.youtube.com/watch?v=${encodeURIComponent(state.latestVideo.id)}" target="_blank" rel="noopener" style="margin-top:10px"><img src="https://i.ytimg.com/vi/${encodeURIComponent(state.latestVideo.id)}/mqdefault.jpg" alt="" loading="lazy"><b>${esc(state.latestVideo.title)}</b></a>
+            ${state.note ? `<p class="soft" style="font-size:13px;line-height:1.5;margin:10px 0 0">« ${esc(state.note)} » <span class="muted">Mezusky</span></p>` : ''}
             <div style="display:flex;gap:8px;margin-top:10px">${CFG.YOUTUBE_URL ? `<a class="btn small" href="${esc(CFG.YOUTUBE_URL)}" target="_blank" rel="noopener" style="text-decoration:none">YouTube</a>` : ''}${CFG.TWITCH_URL ? `<a class="btn small" href="${esc(CFG.TWITCH_URL)}" target="_blank" rel="noopener" style="text-decoration:none">Twitch</a>` : ''}</div></div>` : ''}
           <div class="card"><div class="label" style="color:var(--givre)">Comment ça marche</div>
             <p class="soft" style="font-size:13px;line-height:1.5;margin:8px 0 0">Choisis un élément et tape. La bonne faiblesse fait <b>×3</b>. Maintiens le bouton pour enchaîner (une attaque par seconde), ${DATA.rules.attackCap} attaques par boss. Le boss grossit à chaque nouveau joueur : c'est un combat de toute la communauté. Quand il tombe, chacun gagne de l'XP et un tirage de butin (dès ${DATA.rules.minAttacksForLoot} attaques). S'il s'enfuit, tu gardes ton XP et il revient blessé la fois suivante.</p>
@@ -326,6 +328,19 @@
         btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); attack(btn.dataset.el); } });
       });
       if (justCreated) { justCreated = false; $('#rew').innerHTML = `<div class="msg">Ton héros <b>${esc(ME.pseudo)}</b> est né ! Personnalise-le (pseudo, garçon ou fille) dans <a href="#fiche">Ma fiche</a>.</div>`; }
+    };
+    // Quand revenir : compte à rebours du prochain boss (ou, sans information, la prochaine vidéo)
+    const nextBoss = () => {
+      if (!state.nextAt) return 'Prochain boss : il arrive avec la prochaine vidéo de la chaîne.';
+      const min = Math.max(0, Math.round((state.nextAt - Date.now()) / 60000));
+      const when = min < 2 ? 'dans un instant' : `dans <b style="color:var(--text)">${min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`}</b> au plus tard`;
+      return `Prochain boss ${when}. Plus tôt si une nouvelle vidéo sort.`;
+    };
+    // Le prochain but du joueur, une fois ses attaques faites
+    const goal = (mine, b) => {
+      if (!ME || mine.attacks < DATA.rules.attackCap) return '';
+      const need = ME.xpNext ? Math.max(0, ME.xpNext - ME.xp) : 0;
+      return `<div class="msg"><b>Tes ${DATA.rules.attackCap} attaques sont faites, bien joué !</b><br>${need ? `Il te manque <b>${fmt(need)} XP</b> pour le niveau ${ME.level + 1}. ` : ''}L'XP${b.status === 'active' ? ' et le butin tombent' : ' tombe'} à la fin du combat : plus on est nombreux à taper, plus vite il tombe.</div>`;
     };
     const timeLeft = (t) => { const ms = t - Date.now(); if (ms <= 0) return 'Se termine…'; const h = Math.floor(ms / 3600000); const m = Math.floor((ms % 3600000) / 60000); return `Disparaît dans <b style="color:var(--text)">${h} h ${m} min</b>`; };
 
@@ -387,8 +402,16 @@
     app.addEventListener('click', (e) => { const nw = $('#news'); if (e.target.closest('#newsx')) { nw && store.set(nw.dataset.k, '1'); nw?.remove(); } else if (e.target.closest('#news a') && nw) store.set(nw.dataset.k, '1'); });
     render();
     const iFlush = setInterval(flush, 3000);
-    const iPoll = setInterval(async () => { if (!queue.length && !sending) { try { const s = await api('/api/boss'); state = s; render(); } catch { /* */ } } }, 15000);
-    stopTab = () => { clearInterval(iFlush); clearInterval(iPoll); document.removeEventListener('keydown', onKey); flush(); };
+    let lastPoll = Date.now();
+    const poll = async () => {
+      if (document.hidden || queue.length || sending) return;
+      if (Date.now() - lastPoll < (state.boss?.status === 'active' ? 14000 : 59000)) return;
+      lastPoll = Date.now();
+      try { const s = await api('/api/boss'); if (queue.length || sending) return; state = s; render(); } catch { /* */ }
+    };
+    const iPoll = setInterval(poll, 15000);
+    document.addEventListener('visibilitychange', poll);
+    stopTab = () => { clearInterval(iFlush); clearInterval(iPoll); document.removeEventListener('visibilitychange', poll); document.removeEventListener('keydown', onKey); flush(); };
   }
 
   function toast(t) {
