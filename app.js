@@ -278,7 +278,7 @@
       const mine = state.mine || { attacks: 0, damage: 0 };
       const ends = alive ? timeLeft(b.endsAt) : b.status === 'dead' ? 'Vaincu !' : 'Il s\'est enfui…';
       const newsOrbis = !store.get('pm_news_orbis') ? `<div class="news" id="news" data-k="pm_news_orbis"><span class="orbis big" aria-hidden="true"></span><div><b>Nouveau : les Orbis !</b> <span class="soft">Gagne-les en combattant (à chaque boss) et dépense-les en objets au <a href="#butin">Comptoir des Mondes</a>, ou en titres et cadres sur ta fiche.</span></div><button class="news-x" id="newsx" aria-label="Fermer">×</button></div>` : '';
-      const news = !store.get('pm_news_talents') ? `<div class="news" id="news" data-k="pm_news_talents"><img class="news-ico" src="img/medaille-force-100.webp" alt=""><div><b>Nouveau : les talents !</b> <span class="soft">À 25, 50 et 100 points dans une stat, tu débloques un talent : Champion, Coup de chance, Main heureuse… Choisis tes deux voies sur <a href="#fiche">ta fiche</a>. Redistribution gratuite offerte à tous.</span></div><button class="news-x" id="newsx" aria-label="Fermer">×</button></div>` : newsOrbis;
+      const news = !ME || ME.recap ? '' : !store.get('pm_news_talents') ? `<div class="news" id="news" data-k="pm_news_talents"><img class="news-ico" src="img/medaille-force-100.webp" alt=""><div><b>Nouveau : les talents !</b> <span class="soft">À 25, 50 et 100 points dans une stat, tu débloques un talent : Champion, Coup de chance, Main heureuse… Choisis tes deux voies sur <a href="#fiche">ta fiche</a>. Redistribution gratuite offerte à tous.</span></div><button class="news-x" id="newsx" aria-label="Fermer">×</button></div>` : newsOrbis;
       app.innerHTML = `${recapHtml()}${news}
       <div class="fight">
         <section class="card boss-card" aria-label="Boss du moment">
@@ -300,7 +300,7 @@
             ${alive && mine.attacks && !store.get('pm_help_combat') ? (store.set('pm_help_combat', '1'), '') : ''}
             ${alive ? `<div class="attacks">${['feu', 'givre', 'foudre'].map((e, i) => `<button class="atk ${e}" data-el="${e}" type="button">${EL[e]}<kbd>${i + 1}</kbd><span class="cd"></span></button>`).join('')}</div>
             <div class="row" style="font-size:13px"><span class="muted">Tes attaques comptées : <b style="color:var(--text)">${mine.attacks}</b> / ${DATA.rules.attackCap} · dégâts : ${fmt(mine.damage)}</span>${b.heals ? `<span style="color:#5be38a">Attention : ${EL[b.heals]} le soigne</span>` : ''}</div>`
-            : `<div class="msg">${b.status === 'dead' ? 'Le boss est tombé ! L\'XP et le butin arrivent sur ta fiche en quelques instants.' : b.errant ? 'Le boss errant est reparti. Tu gardes l\'XP de participation.' : 'Le boss s\'est enfui. Tu gardes l\'XP de participation, ton effort compte pour son objet garanti, et il reviendra blessé.'}</div>`}
+            : `${b.story ? `<div class="msg"><div class="label" style="color:var(--L);margin-bottom:6px">La chronique du combat</div><span style="line-height:1.5">${esc(b.story)}</span><br><button class="btn small" id="shstory" type="button" style="margin-top:10px">Copier</button></div>` : ''}<div class="msg">${b.status === 'dead' ? 'Le boss est tombé ! L\'XP et le butin arrivent sur ta fiche en quelques instants.' : b.errant ? 'Le boss errant est reparti. Tu gardes l\'XP de participation.' : 'Le boss s\'est enfui. Tu gardes l\'XP de participation, ton effort compte pour son objet garanti, et il reviendra blessé.'}</div>`}
             ${alive ? goal(mine, b) : ''}
             ${!ME && alive ? '<div class="muted" style="font-size:13px">Pas encore de héros ? Attaque quand même : il est créé à ta première attaque, tu le personnaliseras après.</div>' : ''}
             <div class="muted" style="font-size:13px">${alive ? esc(mechanic) : nextBoss()}</div>
@@ -308,8 +308,10 @@
           </div>
         </section>
         <aside class="side">
-          <div class="card"><div class="label" style="color:var(--L)">Top des dégâts</div>
-            <ol class="top">${(b.top || []).map((p) => `<li>${esc(p.pseudo)} <span>${fmt(p.damage)}</span></li>`).join('') || '<li class="muted">Personne encore. Sois le premier !</li>'}</ol></div>
+          <div class="card"><div class="label" style="color:var(--L)">${alive && b.participants < 4 && (b.top || []).length ? 'Les pionniers du combat' : 'Top des dégâts'}</div>
+            ${(b.top || []).length ? `<ol class="top">${b.top.slice(0, 5).map((p) => `<li>${esc(p.pseudo)}${alive && p.first && b.participants < 4 ? ' <small class="muted">premier combat</small>' : ''} <span>${fmt(p.damage)}</span></li>`).join('')}</ol>` : `<p class="soft" style="font-size:14px;margin:8px 0 0">${alive ? 'Qui osera porter la première attaque ?' : 'Personne n\'a combattu ce boss.'}</p>`}
+            ${b.finder ? `<p class="soft" style="font-size:13px;margin:10px 0 0">💡 <b>${esc(b.finder)}</b> a trouvé une faiblesse</p>` : ''}
+            ${alive && (b.log || []).length ? `<div class="label" style="margin-top:14px">Derniers renforts</div>${b.log.slice(0, 3).map((p) => `<p class="soft" style="font-size:13px;margin:6px 0 0"><b>${esc(p.pseudo)}</b>${p.first ? ', premier combat' : ''}${p.at ? ` <span class="muted">· ${ago(p.at)}</span>` : ''}</p>`).join('')}` : ''}</div>
           ${state.latestVideo ? `<div class="card"><div class="label" style="color:#ff4d5e">Dernière vidéo</div>
             <a class="vid" href="https://www.youtube.com/watch?v=${encodeURIComponent(state.latestVideo.id)}" target="_blank" rel="noopener" style="margin-top:10px"><img src="https://i.ytimg.com/vi/${encodeURIComponent(state.latestVideo.id)}/mqdefault.jpg" alt="" loading="lazy"><b>${esc(state.latestVideo.title)}</b></a>
             ${state.note ? `<p class="soft" style="font-size:13px;line-height:1.5;margin:10px 0 0">« ${esc(state.note)} » <span class="muted">Mezusky</span></p>` : ''}
@@ -342,6 +344,7 @@
       const need = ME.xpNext ? Math.max(0, ME.xpNext - ME.xp) : 0;
       return `<div class="msg"><b>Tes ${DATA.rules.attackCap} attaques sont faites, bien joué !</b><br>${need ? `Il te manque <b>${fmt(need)} XP</b> pour le niveau ${ME.level + 1}. ` : ''}L'XP${b.status === 'active' ? ' et le butin tombent' : ' tombe'} à la fin du combat : plus on est nombreux à taper, plus vite il tombe.${b.status === 'active' ? '<br><button class="btn small" id="shfight" type="button" style="margin-top:10px">Appeler du renfort</button>' : ''}</div>`;
     };
+    const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : `il y a ${Math.round(m / 60)} h`; };
     const timeLeft = (t) => { const ms = t - Date.now(); if (ms <= 0) return 'Se termine…'; const h = Math.floor(ms / 3600000); const m = Math.floor((ms % 3600000) / 60000); return `Disparaît dans <b style="color:var(--text)">${h} h ${m} min</b>`; };
 
     async function attack(el) {
@@ -423,7 +426,7 @@
     };
     const onKey = (e) => { const k = { 1: 'feu', 2: 'givre', 3: 'foudre' }[e.key]; if (k && state.boss?.status === 'active') attack(k); };
     document.addEventListener('keydown', onKey);
-    app.addEventListener('click', (e) => { const nw = $('#news'); if (e.target.closest('#rcx')) closeRecap(); else if (e.target.closest('#shwin')) shareWin(); else if (e.target.closest('#shfight')) shareFight(); else if (e.target.closest('#newsx')) { nw && store.set(nw.dataset.k, '1'); nw?.remove(); } else if (e.target.closest('#news a') && nw) store.set(nw.dataset.k, '1'); });
+    app.addEventListener('click', (e) => { const nw = $('#news'); if (e.target.closest('#rcx')) closeRecap(); else if (e.target.closest('#shwin')) shareWin(); else if (e.target.closest('#shfight')) shareFight(); else if (e.target.closest('#shstory')) share(`${state.boss.story}\n${SITE}`); else if (e.target.closest('#newsx')) { nw && store.set(nw.dataset.k, '1'); nw?.remove(); } else if (e.target.closest('#news a') && nw) store.set(nw.dataset.k, '1'); });
     render();
     const iFlush = setInterval(flush, 3000);
     let lastPoll = Date.now();
