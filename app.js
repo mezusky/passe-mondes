@@ -264,6 +264,8 @@
   async function viewFight() {
     let state = await api('/api/boss');
     let queue = []; let sending = false; let lastClick = 0; let lastReward = null;
+    let hold = null; const stopHold = () => { clearInterval(hold); hold = null; };
+    ['pointerup', 'pointercancel', 'blur'].forEach((ev) => window.addEventListener(ev, stopHold));
     const render = () => {
       const b = state.boss;
       if (!b) { app.innerHTML = `<div class="card" style="padding:28px"><h2 style="margin:0 0 8px">Aucun boss pour l'instant</h2><p class="soft">${nextBoss()}</p>${state.latestVideo ? `<a class="vid" href="https://www.youtube.com/watch?v=${encodeURIComponent(state.latestVideo.id)}" target="_blank" rel="noopener" style="max-width:360px;margin-top:14px"><img src="https://i.ytimg.com/vi/${encodeURIComponent(state.latestVideo.id)}/mqdefault.jpg" alt=""><b>${esc(state.latestVideo.title)}</b></a>` : ''}</div>`; return; }
@@ -322,11 +324,10 @@
         </aside>
       </div>`;
       // clic = une attaque ; bouton maintenu = une attaque par seconde
+      // (le relâchement est écouté sur toute la page : la carte est redessinée pendant qu'on maintient, le bouton d'origine n'existe plus)
       app.querySelectorAll('.atk').forEach((btn) => {
-        let hold = null;
-        const stop = () => { clearInterval(hold); hold = null; };
-        btn.addEventListener('pointerdown', (e) => { e.preventDefault(); attack(btn.dataset.el); stop(); hold = setInterval(() => attack(btn.dataset.el), 1000); });
-        ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+        btn.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.button) return; attack(btn.dataset.el); stopHold(); hold = setInterval(() => attack(btn.dataset.el), 1000); });
+        btn.addEventListener('pointerleave', () => { if (btn.isConnected) stopHold(); });
         btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); attack(btn.dataset.el); } });
       });
       if (justCreated) { justCreated = false; $('#rew').innerHTML = `<div class="msg">Ton héros <b>${esc(ME.pseudo)}</b> est né ! Personnalise-le (pseudo, garçon ou fille) dans <a href="#fiche">Ma fiche</a>.</div>`; }
@@ -438,7 +439,7 @@
     };
     const iPoll = setInterval(poll, 15000);
     document.addEventListener('visibilitychange', poll);
-    stopTab = () => { clearInterval(iFlush); clearInterval(iPoll); document.removeEventListener('visibilitychange', poll); document.removeEventListener('keydown', onKey); flush(); };
+    stopTab = () => { stopHold(); ['pointerup', 'pointercancel', 'blur'].forEach((ev) => window.removeEventListener(ev, stopHold)); clearInterval(iFlush); clearInterval(iPoll); document.removeEventListener('visibilitychange', poll); document.removeEventListener('keydown', onKey); flush(); };
   }
 
   function toast(t) {
