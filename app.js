@@ -27,7 +27,10 @@
     if (!r.ok) { const e = new Error(j.error || 'Erreur réseau'); e.status = r.status; throw e; }
     return j;
   }
-  const bossImg = (kind) => `img/boss/${kind}.webp`;
+  // Fêtes des Mondes : versions de fête de certains boss, du 23/12/2026 au 01/01/2027 inclus (heure de Paris). Image absente = image normale.
+  const FETES = { kinds: ['king-congele', 'jurassic-pork'], from: Date.UTC(2026, 11, 22, 23), to: Date.UTC(2027, 0, 1, 23) };
+  const bossImg = (kind) => { const t = Date.now(); return (t >= FETES.from && t < FETES.to && FETES.kinds.includes(kind)) ? `img/boss/${kind}-fetes.webp` : `img/boss/${kind}.webp`; };
+  document.addEventListener('error', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && /-fetes\.webp$/.test(t.src)) t.src = t.src.replace(/-fetes\.webp$/, '.webp'); }, true);
   const itemImg = (key) => `img/objets/${key}.webp`;
   const GHOST = { tete: 'bol_melon', cou: 'torchon_noue', bijou: 'bague_glacon', arme: 'cuillere_bois', relique: 'pelote_laine' };
   const heroImg = (hero, tier) => `img/heros/${hero}-${tier + 1}.webp`;
