@@ -500,7 +500,8 @@
     bouclier: { n: 'Bouclier', c: '#8fd4ff', e: ['Sans bouclier', '1 choc encaissé par monde'], s: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9.500C7.500 20 4 17 4 12V6z"/>' },
     chance: { n: '4e cœur', c: '#ff6b81', e: ['3 cœurs', '4 cœurs'], s: '<path d="M12 20S4 15 4 9a4.200 4.200 0 0 1 8-2 4.200 4.200 0 0 1 8 2c0 6-8 11-8 11z"/>' },
   };
-  const pico = (k) => `<svg class="ic ${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PVS[k].s}</svg>`;
+  const PIC = {}; Object.keys(PVS).forEach((k) => { const i = new Image(); i.onload = () => { PIC[k] = i.src; }; i.src = `img/passage/ic/p-${k}.webp`; });
+  const pico = (k) => PIC[k] ? `<img class="ic im ${k}" src="${PIC[k]}" alt="">` : `<svg class="ic ${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PVS[k].s}</svg>`;
   const prix = (k) => PAS.rules.powers[k][PAS.tal[k]]; const peut = (k) => PAS.on && ME && prix(k) !== undefined && (ME.runes || 0) >= prix(k);
   const achetable = () => { const k = Object.keys(PVS).filter(peut).sort((x, y) => prix(x) - prix(y))[0]; return k ? { k, c: PVS[k].c, svg: pico(k) } : null; };
   let choisi = null;
