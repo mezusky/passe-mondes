@@ -546,7 +546,8 @@
 
   // ---------------- la chaîne ----------------
   const JOIN = 'https://www.youtube.com/channel/UCVTF0z0W0h6YQKZtaYQKbUw/join';
-  const CADRE = '<svg class="cg" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46.500"/><circle class="d" cx="50" cy="50" r="42.500"/><path class="c" d="M50 14S41.500 9 41.500 4.200A4.300 4.300 0 0 1 50 3a4.300 4.300 0 0 1 8.500 1.200C58.500 9 50 14 50 14z"/><path class="o" d="M12 73l5 1-1 5-5-1zM88 73l-5 1 1 5 5-1z"/></svg>';
+  let CADRE = '<svg class="cg" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46.500"/><circle class="d" cx="50" cy="50" r="42.500"/><path class="c" d="M50 14S41.500 9 41.500 4.200A4.300 4.300 0 0 1 50 3a4.300 4.300 0 0 1 8.500 1.200C58.500 9 50 14 50 14z"/><path class="o" d="M12 73l5 1-1 5-5-1zM88 73l-5 1 1 5 5-1z"/></svg>';
+  { const e = new Image(); e.onload = () => { CADRE = CADRE.replace(/<path class="c"[^>]*\/>/, '<image href="img/soutien/embleme.webp" x="43.6" y="0" width="12.8" height="19.7"/>'); }; e.src = 'img/soutien/embleme.webp'; } // emblème de la Guilde à la place du cœur, dès que l'image est en ligne
   async function viewChaine() {
     const [, s] = await Promise.all([loadBoss(), api('/api/stats').catch(() => null)]); const v = BOSS.latestVideo; const b = BOSS.boss; const T = $('#tv');
     const B = (s?.bosses || []).filter((x) => x.arena === 'site' && x.participants); const nom = (x) => DATA.bosses[x.kind]?.name || x.kind; const n = (k) => `${k} héros`;
