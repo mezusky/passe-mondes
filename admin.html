@@ -6,30 +6,110 @@
 <meta name="robots" content="noindex">
 <title>Passe-Mondes · Admin</title>
 <link rel="icon" type="image/png" href="favicon.png">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Cinzel:wght@800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Cinzel:wght@600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=30">
 <style>
+  body { background: #0c0e13; }
+  main.adm { max-width: 980px; margin: 0 auto; padding: 22px 18px 80px; display: flex; flex-direction: column; gap: 16px; font-size: 14px; }
+  .adm h1 { font: 600 20px Cinzel, Georgia, serif; margin: 0; letter-spacing: .02em; }
+  .adm h2 { font: 600 15px Cinzel, Georgia, serif; margin: 0; color: #ecd195; letter-spacing: .03em; }
+  .adm .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid #ffffff14; }
+  .adm .top a { color: #8c98ad; font-size: 13px; text-decoration: none; } .adm .top a:hover { color: #ecd195; }
+  .adm .card { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; background: #13151b; border: 1px solid #ffffff14; border-radius: 6px; }
+  .adm .sm { font-size: 12px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
-  .row-btn { display: flex; gap: 8px; flex-wrap: wrap; }
-  #status { position: sticky; top: 10px; z-index: 5; }
-  #status:empty { display: none; }
+  .row-btn { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  #status { position: sticky; top: 10px; z-index: 5; } #status:empty { display: none; }
   .ok { border-color: #1f5a3c; background: #12261b; color: #9be5bd; }
+  .keyrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .keyrow input { flex: 1; min-width: 200px; max-width: 360px; }
+  /* tableau de bord */
+  .dash { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border: 1px solid #ffffff14; border-radius: 6px; background: #13151b; }
+  .tile { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; border-left: 1px solid #ffffff10; }
+  .tile:first-child { border-left: 0; }
+  .tile .k { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8c98ad; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+  .tile .v { font-size: 16px; font-weight: 600; color: #f1f1f3; line-height: 1.3; overflow-wrap: anywhere; }
+  .tile .s { font-size: 12px; color: #a6a6ae; line-height: 1.4; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #4a4f5c; flex: none; }
+  .dot.on { background: #2fb871; box-shadow: 0 0 0 3px #2fb87126; } .dot.gold { background: #e0a83a; box-shadow: 0 0 0 3px #e0a83a26; } .dot.warn { background: #f5a524; }
+  .mini { height: 3px; background: #ffffff12; margin-top: 4px; } .mini > i { display: block; height: 100%; background: var(--crimson); }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid #ffffff14; border-radius: 999px; font-size: 12px; color: #d2d2d7; }
+  .pill.off { color: #8c8c94; }
+  .dashfoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  /* événements */
+  .evs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  .evs > div { display: flex; flex-direction: column; gap: 10px; padding: 0 18px; } .evs > div:first-child { padding-left: 0; border-right: 1px solid #ffffff10; } .evs > div:last-child { padding-right: 0; }
+  .state { display: flex; align-items: flex-start; gap: 9px; padding: 9px 11px; border: 1px solid #ffffff14; border-radius: 4px; font-size: 13px; line-height: 1.45; }
+  .state .dot { margin-top: 5px; }
+  .state.warn { border-color: #f5a52440; background: #f5a5240a; }
+  .state.on { border-color: #2fb87140; background: #2fb8710d; } .state.gold { border-color: #e0a83a40; background: #e0a83a0d; }
+  #spec { border-color: #e0a83a80; color: #ecd195; }
+  /* sections repliables */
+  .adm details.sec { padding: 0; gap: 0; } details.sec > summary { list-style: none; cursor: pointer; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  details.sec > summary::-webkit-details-marker { display: none; }
+  details.sec > summary::after { content: '+'; color: #8c98ad; font-size: 18px; line-height: 1; }
+  details.sec[open] > summary::after { content: '–'; }
+  details.sec > .in { padding: 0 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #6f7a8e; font-weight: 600; margin: 8px 0 -6px; }
+  @media (max-width: 760px) {
+    .dash { grid-template-columns: 1fr 1fr; } .tile:nth-child(3) { border-left: 0; } .tile:nth-child(n+3) { border-top: 1px solid #ffffff10; }
+    .evs { grid-template-columns: 1fr; gap: 16px; } .evs > div { padding: 0 !important; border: 0 !important; }
+    .grid2 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 420px) { .dash { grid-template-columns: 1fr; } .tile { border-left: 0 !important; } .tile + .tile { border-top: 1px solid #ffffff10; } }
 </style>
 </head>
 <body>
-<main style="max-width:680px;display:flex;flex-direction:column;gap:14px">
-  <h1 style="margin:0">Admin des Passe-Mondes</h1>
+<main class="adm">
+  <div class="top"><h1>Passe-Mondes · Admin</h1><span class="row-btn"><a href="index.html">Voir le site ↗</a></span></div>
   <div id="status" class="msg"></div>
 
-  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-    <div class="label" style="color:var(--L)">Clé admin</div>
-    <input id="key" type="password" placeholder="La clé ADMIN_KEY que tu as choisie">
-    <span class="muted" style="font-size:12px">Elle reste sur cet appareil uniquement.</span>
+  <div class="keyrow"><span class="muted sm">Clé admin</span><input id="key" type="password" placeholder="La clé ADMIN_KEY que tu as choisie"><span class="muted sm" id="keyst">Elle reste sur cet appareil uniquement.</span></div>
+
+  <div class="grp">En ce moment</div>
+  <div class="dash">
+    <div class="tile"><span class="k"><i class="dot" id="dBossDot"></i>Boss du site</span><span class="v" id="dBoss">…</span><span class="s" id="dBossS"></span><div class="mini" id="dBossBar" hidden><i></i></div></div>
+    <div class="tile"><span class="k"><i class="dot" id="dEvDot"></i>Événement XP</span><span class="v" id="dEv">…</span><span class="s" id="dEvS"></span></div>
+    <div class="tile"><span class="k"><i class="dot" id="dSpDot"></i>Boss spécial</span><span class="v" id="dSp">…</span><span class="s" id="dSpS"></span></div>
+    <div class="tile"><span class="k"><i class="dot on"></i>Communauté</span><span class="v" id="dPl">…</span><span class="s" id="dPlS"></span></div>
+  </div>
+  <div class="dashfoot"><div class="pills" id="pills"></div><span class="row-btn"><span class="muted sm" id="dAt"></span><button class="btn small" id="dRef">Actualiser</button></span></div>
+
+  <div class="grp">Pilotage</div>
+  <div class="card">
+    <h2>Événements</h2>
+    <div class="evs">
+      <div>
+        <div class="label" style="color:#7ee2a8">Événement XP</div>
+        <div class="state" id="evState"><i class="dot"></i><span>…</span></div>
+    
+    <div class="row-btn" style="align-items:center"><select id="evm" style="width:auto"><option value="2">XP ×2</option><option value="3">XP ×3</option></select><input id="evd" type="number" min="1" max="14" value="3" style="width:80px"> <span class="soft" style="font-size:13px">jours</span><input id="evl" placeholder="Nom (ex. Les Fêtes des Mondes)" style="flex:1;min-width:160px"></div>
+    <div class="row-btn"><button class="btn small" id="evgo">Lancer l'événement XP</button><button class="btn small" id="evstop">Arrêter l'événement</button></div>
+        <span class="muted sm">Un nom et une raison de calendrier (fêtes, fin de saison, anniversaire de la chaîne), jamais des chiffres de la chaîne.</span>
+      </div>
+      <div>
+        <div class="label" style="color:#ecd195">✦ Boss spécial</div>
+        <div class="state" id="spState"><i class="dot"></i><span>…</span></div>
+        <button class="btn" id="spec" style="border-color:var(--L);color:var(--L)">✦ Boss spécial</button>
+        <span class="muted sm">XP ×2 (sans se cumuler avec un événement XP), un tirage de butin en plus, Éclat ×2. Le boss en cours devient spécial ; s'il n'y en a pas (ou si c'est un errant), Trésorus apparaît 12 h. Au plus un toutes les 2 semaines, jamais annoncé.</span>
+      </div>
+    </div>
   </div>
 
-  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-    <div class="label" style="color:var(--feu)">Boss</div>
+  <div class="card">
+    <div class="row"><h2>Vidéos et réglages</h2><button class="btn small" id="vref">Actualiser</button></div>
+    <label class="soft" style="font-size:13px"><input id="auto" type="checkbox"> Un boss à chaque nouvelle vidéo (les Shorts ne comptent pas)</label>
+    <label class="soft" style="font-size:13px"><input id="errant" type="checkbox"> Un petit boss errant entre deux vidéos (24 h, un quart de l'XP d'un vrai boss)</label>
+    <label class="soft" style="font-size:13px"><input id="passon" type="checkbox"> Le Passage est ouvert aux joueurs (décoche pour le fermer en cas de souci)</label>
+    <div class="row-btn"><input id="hnote" maxlength="160" placeholder="Ton mot aux joueurs, affiché à côté du boss (facultatif)" style="flex:1;min-width:200px"><button class="btn small" id="hnotego">Afficher</button></div>
+    <div id="vstats" class="soft" style="font-size:14px">Entre ta clé admin pour voir tes chiffres.</div>
+    <div id="story" class="soft" style="font-size:14px" hidden><b>À lire dans ta vidéo :</b> <span id="storyt"></span> <button class="btn small" id="storyc">Copier</button></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><h2>Boss à la main</h2><span class="muted sm">pour un test ou une occasion</span></div>
     <select id="kind"><option value="">Le suivant dans la rotation</option></select>
     <input id="vt" placeholder="Titre de la vidéo (facultatif)">
     <input id="vu" placeholder="Lien de la vidéo (facultatif)">
@@ -40,54 +120,37 @@
     <div class="row-btn"><button class="btn small" id="endDead">Le déclarer vaincu (butin pour tous)</button><button class="btn small" id="endFled">Le faire fuir</button><button class="btn small" id="stats">Voir les stats</button></div>
   </div>
 
-  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-    <div class="row"><div class="label" style="color:var(--foudre)">Tes vidéos</div><button class="btn small" id="vref">Actualiser</button></div>
-    <label class="soft" style="font-size:13px"><input id="auto" type="checkbox"> Un boss à chaque nouvelle vidéo (les Shorts ne comptent pas)</label>
-    <label class="soft" style="font-size:13px"><input id="errant" type="checkbox"> Un petit boss errant entre deux vidéos (24 h, un quart de l'XP d'un vrai boss)</label>
-    <label class="soft" style="font-size:13px"><input id="passon" type="checkbox"> Le Passage est ouvert aux joueurs (décoche pour le fermer en cas de souci)</label>
-    <div class="row-btn"><input id="hnote" maxlength="160" placeholder="Ton mot aux joueurs, affiché à côté du boss (facultatif)" style="flex:1;min-width:200px"><button class="btn small" id="hnotego">Afficher</button></div>
-    <div id="vstats" class="soft" style="font-size:14px">Entre ta clé admin pour voir tes chiffres.</div>
-    <div id="story" class="soft" style="font-size:14px" hidden><b>À lire dans ta vidéo :</b> <span id="storyt"></span> <button class="btn small" id="storyc">Copier</button></div>
-    <button class="btn" id="spec" style="border-color:var(--L);color:var(--L)">✦ Boss spécial</button>
-    <div class="row-btn" style="align-items:center"><select id="evm" style="width:auto"><option value="2">XP ×2</option><option value="3">XP ×3</option></select><input id="evd" type="number" min="1" max="14" value="3" style="width:80px"> <span class="soft" style="font-size:13px">jours</span><input id="evl" placeholder="Nom (ex. Les Fêtes des Mondes)" style="flex:1;min-width:160px"></div>
-    <div class="row-btn"><button class="btn small" id="evgo">Lancer l'événement XP</button><button class="btn small" id="evstop">Arrêter l'événement</button></div>
-    <span class="muted" style="font-size:12px">C'est toi qui décides, quand tu veux fêter quelque chose. Le boss en cours devient spécial (ou un boss spécial apparaît s'il n'y en a pas). Rien n'est annoncé ni promis aux joueurs.</span>
-  </div>
-
-  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-    <div class="row"><div class="label" style="color:#e5484d">Sécurité · faux sites</div><span class="row-btn"><button class="btn small" id="shwatch">Lancer la veille</button><button class="btn small" id="shref">Actualiser</button></span></div>
-    <div id="shwinfo" class="muted" style="font-size:12px"></div>
-    <div id="shlist" class="soft" style="font-size:14px">Entre ta clé admin pour voir les signalements.</div>
-    <div class="row-btn"><input id="shnew" placeholder="Bloquer un site (ex. faux-ankama.com)" style="flex:1"><button class="btn small" id="shadd">Bloquer</button></div>
-    <span class="muted" style="font-size:12px">Les sites signalés depuis l'extension attendent ta décision : « Bloquer » pour un faux site (phishing), « Avertir » pour un site à risque (triche, téléchargements). La veille lit toutes les 6 h les listes publiques de phishing et bloque d'office les faux sites qui visent nos jeux. Un changement arrive chez tout le monde dans les 6 h.</span>
-  </div>
-
-  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-    <div class="label" style="color:#ff8a5c">Pseudos · modération</div>
+  <div class="grp">Communauté</div>
+  <details class="card sec" id="secSup"><summary><span class="row-btn"><h2>Soutiens</h2><span class="muted sm" id="supSt"></span></span></summary><div class="in">
+    <div class="row"><span class="muted sm">État des liaisons</span><button class="btn small" id="supsync">Vérifier maintenant</button></div>
+    <div id="supinfo" class="soft" style="font-size:14px">Entre ta clé admin pour voir l'état.</div>
+    <div id="suplist" class="soft" style="font-size:14px"></div>
+    <span class="muted" style="font-size:12px">Abonnés Twitch : vérifiés toutes les 3 h, le cadre et l'aura s'activent tout seuls pour ceux qui ont relié leur Twitch (et reste 3 jours après la fin de l'abonnement). Dons : lus toutes les heures sur StreamElements ; 5 € = 30 jours pour le joueur qui écrit « MEZU » + son pseudo dans le message (ou dont le nom de donateur est son pseudo). Un don qu'on n'a pas pu relier apparaît ici : tu peux l'attribuer avec le pseudo du joueur.</span>
+  </div></details>
+  <details class="card sec" id="secMc"><summary><span class="row-btn"><h2>Membres YouTube · code du mois</h2><span class="muted sm" id="mcSt"></span></span></summary><div class="in">
+    <div id="mcinfo" class="soft" style="font-size:14px">Entre ta clé admin pour voir le code en cours.</div>
+    <div class="row-btn"><input id="mcnew" placeholder="Nouveau code (ex. TRESOR-JANV)" style="flex:1;text-transform:uppercase"><button class="btn small" id="mcsave">Enregistrer</button></div>
+    <span class="muted" style="font-size:12px">Publie le code dans un post réservé aux membres. Le membre le tape sur sa fiche : cadre, aura et badge Soutien pendant 30 jours. Change-le chaque mois.</span>
+  </div></details>
+  <details class="card sec" id="secNm"><summary><span class="row-btn"><h2>Pseudos · modération</h2><span class="muted sm" id="nmSt"></span></span></summary><div class="in">
     <span class="soft" style="font-size:14px">Les insultes, grossièretés, propos haineux, liens et noms réservés (Mezusky, admin, modo…) sont refusés automatiquement. Un pseudo est verrouillé 30 jours après chaque changement.</span>
     <div class="row-btn"><input id="nmwho" placeholder="Pseudo à réinitialiser" style="flex:1"><button class="btn small" id="nmreset">Réinitialiser</button></div>
     <span class="muted" style="font-size:12px">Le joueur devient « Aventurier 1234 » et peut choisir un nouveau pseudo tout de suite.</span>
     <label class="soft" style="font-size:14px" for="nmwords">Mots interdits en plus (séparés par des virgules)</label>
     <textarea id="nmwords" rows="2" style="width:100%;font:inherit;background:#141416;color:inherit;border:1px solid #2a2a2e;border-radius:10px;padding:8px"></textarea>
     <div><button class="btn small" id="nmsave">Enregistrer la liste</button></div>
-  </div>
+  </div></details>
+  <details class="card sec" id="secSh"><summary><span class="row-btn"><h2>Sécurité · faux sites</h2><span class="muted sm" id="shSt"></span></span></summary><div class="in">
+    <div class="row"><span class="muted sm">Signalements et veille</span><span class="row-btn"><button class="btn small" id="shwatch">Lancer la veille</button><button class="btn small" id="shref">Actualiser</button></span></div>
+    <div id="shwinfo" class="muted" style="font-size:12px"></div>
+    <div id="shlist" class="soft" style="font-size:14px">Entre ta clé admin pour voir les signalements.</div>
+    <div class="row-btn"><input id="shnew" placeholder="Bloquer un site (ex. faux-ankama.com)" style="flex:1"><button class="btn small" id="shadd">Bloquer</button></div>
+    <span class="muted" style="font-size:12px">Les sites signalés depuis l'extension attendent ta décision : « Bloquer » pour un faux site (phishing), « Avertir » pour un site à risque (triche, téléchargements). La veille lit toutes les 6 h les listes publiques de phishing et bloque d'office les faux sites qui visent nos jeux. Un changement arrive chez tout le monde dans les 6 h.</span>
+  </div></details>
 
-  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-    <div class="row"><div class="label" style="color:#b58cff">Soutiens · abonnés Twitch et dons</div><button class="btn small" id="supsync">Vérifier maintenant</button></div>
-    <div id="supinfo" class="soft" style="font-size:14px">Entre ta clé admin pour voir l'état.</div>
-    <div id="suplist" class="soft" style="font-size:14px"></div>
-    <span class="muted" style="font-size:12px">Abonnés Twitch : vérifiés toutes les 3 h, le cadre et l'aura s'activent tout seuls pour ceux qui ont relié leur Twitch (et reste 3 jours après la fin de l'abonnement). Dons : lus toutes les heures sur StreamElements ; 5 € = 30 jours pour le joueur qui écrit « MEZU » + son pseudo dans le message (ou dont le nom de donateur est son pseudo). Un don qu'on n'a pas pu relier apparaît ici : tu peux l'attribuer avec le pseudo du joueur.</span>
-  </div>
-
-  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-    <div class="label" style="color:#b58cff">Membres YouTube · code du mois</div>
-    <div id="mcinfo" class="soft" style="font-size:14px">Entre ta clé admin pour voir le code en cours.</div>
-    <div class="row-btn"><input id="mcnew" placeholder="Nouveau code (ex. TRESOR-JANV)" style="flex:1;text-transform:uppercase"><button class="btn small" id="mcsave">Enregistrer</button></div>
-    <span class="muted" style="font-size:12px">Publie le code dans un post réservé aux membres. Le membre le tape sur sa fiche : cadre, aura et badge Soutien pendant 30 jours. Change-le chaque mois.</span>
-  </div>
-
-  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px">
-    <div class="row"><div class="label" style="color:var(--givre)">Mon héros de test</div><a class="muted" style="font-size:12px" href="index.html#fiche">Voir ma fiche</a></div>
+  <div class="grp">Tests</div>
+  <details class="card sec" id="secHero"><summary><span class="row-btn"><h2>Mon héros de test</h2><span class="muted sm" id="heroSt"></span></span></summary><div class="in">
+    <div class="row"><span class="muted sm">Réglages du héros de cet appareil</span><a class="muted" style="font-size:12px" href="index.html#fiche">Voir ma fiche</a></div>
     <div id="hero" class="soft" style="font-size:14px">Chargement…</div>
     <div class="grid2">
       <label class="field">Niveau (1 à 200)<input id="lv" type="number" min="1" max="200"></label>
@@ -125,9 +188,9 @@
     <div class="label" style="color:var(--foudre);margin-top:4px">Combat</div>
     <div class="row-btn"><button class="btn small" id="reset">Recharger mes 30 attaques sur le boss en cours</button></div>
     <span class="muted" style="font-size:12px">Ces réglages s'appliquent au héros enregistré sur cet appareil (celui de ta fiche).</span>
-  </div>
+  </div></details>
 
-  <details class="card" style="padding:12px 16px"><summary class="muted" style="cursor:pointer">Réponse détaillée du serveur</summary><pre id="out" style="white-space:pre-wrap;font-size:12px;margin:10px 0 0"></pre></details>
+  <details class="card sec"><summary><span class="muted sm">Réponse détaillée du serveur</span></summary><div class="in"><pre id="out" style="white-space:pre-wrap;font-size:12px;margin:0"></pre></div></details>
 </main>
 <script src="config.js"></script>
 <script>
@@ -158,6 +221,7 @@ async function loadHero() {
   const T = [['force', [[25, 'Premier sang'], [50, 'Achèvement'], [100, 'Champion']]], ['precision', [[25, 'Œil vif'], [50, 'Frappe nette'], [100, 'Coup de chance']]], ['fortune', [[25, 'Recycleur'], [50, 'Bourse pleine'], [100, 'Main heureuse']]]];
   const tal = T.flatMap(([k, ps]) => ps.filter(([lv]) => m.stats[k] >= lv).map(([, n]) => n));
   $('#hero').innerHTML = `<b>${m.pseudo}</b> · niveau ${m.level} · ${m.tierName} · ${m.items.length} objets · ${m.eclats.length}/6 Éclats · ${fmt(m.runes)} orbis${m.title ? ` · « ${m.title} »` : ''}<br><span class="muted" style="font-size:13px">Stats ${m.stats.force} / ${m.stats.precision} / ${m.stats.fortune} · ${m.points} point(s) à placer · Talents : ${tal.length ? tal.join(', ') : 'aucun'}</span>`;
+  $('#heroSt').textContent = `${m.pseudo} · niveau ${m.level}`;
   INIT = { '#lv': m.level, '#pts': m.points, '#sf': m.stats.force, '#sp': m.stats.precision, '#so': m.stats.fortune, '#rs': m.rested, '#orb': m.runes || 0 };
   for (const [id, v] of Object.entries(INIT)) $(id).value = v;
 }
@@ -177,6 +241,7 @@ async function loadVideos(refresh) {
   if (!$('#key').value) return;
   const j = await call('/api/admin/auto' + (refresh ? '?refresh=1' : ''), 'GET');
   if (!j) return;
+  AUTO = j; refreshDash();
   $('#auto').checked = j.on; $('#errant').checked = !!j.errant; $('#passon').checked = !!j.passage; $('#hnote').value = j.note || ''; $('#story').hidden = !j.story; $('#storyt').textContent = j.story || '';
   const st = j.stats; let html = '';
   if (st) {
@@ -210,6 +275,7 @@ async function loadShield() {
   const src = (x) => x.source === 'feed' ? 'veille' : x.source === 'admin' ? 'ajouté par toi' : 'signalé';
   const row = (x) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px"><span><b>${esc(x.domain)}</b> <span class="muted">${x.status === 'pending' ? `${x.reports} signalement${x.reports > 1 ? 's' : ''}${why(x) ? ' · ' + why(x) : ''}` : `${src(x)}${x.note ? ' · ' + esc(x.note) : ''}`}</span></span><span class="row-btn">${x.status === 'pending' ? `<button class="btn small" data-sh="block" data-d="${esc(x.domain)}">Bloquer</button><button class="btn small" data-sh="warn" data-d="${esc(x.domain)}">Avertir</button><button class="btn small" data-sh="reject" data-d="${esc(x.domain)}">Rien à signaler</button>` : `<button class="btn small" data-sh="unblock" data-d="${esc(x.domain)}">Retirer</button>`}</span></div>`;
   const list = (t, a) => a.length ? `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">${t} (${a.length})</summary>${a.map(row).join('')}</details>` : '';
+  $('#shSt').textContent = pend.length ? `${pend.length} à vérifier` : 'rien en attente'; if (pend.length) $('#secSh').open = true;
   $('#shlist').innerHTML = `<div style="margin-bottom:6px">${pend.length ? `<b>${pend.length} à vérifier</b>` : 'Aucun signalement en attente.'} · ${blk.length} bloqué${blk.length > 1 ? 's' : ''} · ${wrn.length} avec avertissement</div>` + pend.map(row).join('') + list('Sites bloqués', blk) + list('Sites avec avertissement', wrn);
   document.querySelectorAll('[data-sh]').forEach((b) => b.onclick = async () => { const r = await call('/api/admin/shield', 'POST', { domain: b.dataset.d, action: b.dataset.sh }); if (r) { status(r.message, true); loadShield(); } });
 }
@@ -220,7 +286,7 @@ $('#shadd').onclick = async () => { const r = await call('/api/admin/shield', 'P
 async function loadCode() {
   if (!$('#key').value) return;
   const j = await call('/api/admin/member-code', 'GET'); if (!j) return;
-  $('#mcinfo').innerHTML = (j.code ? `Code en cours : <b>${esc(j.code.code)}</b>, valable jusqu'au ${new Date(j.code.until).toLocaleDateString('fr-FR')}` : 'Aucun code en cours.') + ` · ${j.supporters} soutien${j.supporters > 1 ? 's' : ''} actif${j.supporters > 1 ? 's' : ''}`;
+  $('#mcSt').textContent = j.code ? 'code ' + j.code.code : 'aucun code'; $('#mcinfo').innerHTML = (j.code ? `Code en cours : <b>${esc(j.code.code)}</b>, valable jusqu'au ${new Date(j.code.until).toLocaleDateString('fr-FR')}` : 'Aucun code en cours.') + ` · ${j.supporters} soutien${j.supporters > 1 ? 's' : ''} actif${j.supporters > 1 ? 's' : ''}`;
 }
 $('#key').addEventListener('change', loadCode); loadCode();
 async function loadSupport() {
@@ -235,6 +301,7 @@ async function loadSupport() {
   const seLine = !se.key ? '<span style="color:#f5a524">Dons : il manque la clé StreamElements (SE_JWT) dans Cloudflare.</span>'
     : se.poll && se.poll.error ? `<span style="color:#f5a524">Dons : ${esc(se.poll.error)}</span>`
     : `✓ Dons StreamElements reliés${se.poll && se.poll.username ? ` (${esc(se.poll.username)})` : ''}${se.poll ? ` · lus le ${d(se.poll.at)}` : ''}`;
+  $('#supSt').textContent = `${c.total || 0} soutien(s) actif(s)${j.open.length ? ` · ${j.open.length} don(s) à attribuer` : ''}`;
   $('#supinfo').innerHTML = `<div>${twLine}</div><div>${seLine}</div><div class="muted" style="font-size:12px;margin-top:4px">${c.total || 0} soutien(s) actif(s) : ${c.youtube || 0} membre(s) YouTube · ${c.twitch || 0} abonné(s) Twitch · ${c.don || 0} donateur(s)</div>`;
   $('#suplist').innerHTML = j.open.length ? `<b>${j.open.length} don(s) à attribuer</b>` + j.open.map((t) => `<div style="border-top:1px solid #2a2a2e;padding:8px 0;display:flex;flex-direction:column;gap:6px"><div>${esc(t.name || 'Anonyme')} · <b>${t.amount} ${esc(t.currency)}</b> · ${d(t.created_at)}${t.message ? `<div class="muted" style="font-size:12px">« ${esc(t.message)} »</div>` : ''}</div><div class="row-btn"><input data-who="${esc(t.id)}" placeholder="Pseudo du joueur" style="flex:1"><button class="btn small" data-give="${esc(t.id)}">Donner le bonus</button><button class="btn small" data-ign="${esc(t.id)}">Ignorer</button></div></div>`).join('') : '';
   $('#twgo')?.addEventListener('click', async () => { const r = await call('/api/admin/support/twitch', 'POST', {}); if (r) { window.open(r.url, '_blank', 'noopener'); status('Autorise sur la page Twitch qui vient de s\'ouvrir, puis clique sur « Vérifier maintenant ».', true); } });
@@ -275,6 +342,75 @@ document.querySelectorAll('[data-items]').forEach((b) => b.addEventListener('cli
   if (j) { status(j.message, true); loadHero(); }
 }));
 $('#reset').onclick = async () => { const j = await call('/api/admin/hero/reset-boss', 'POST', {}, true); if (j) status(j.message, true); };
+// ---------------- tableau de bord « En ce moment » ----------------
+let AUTO = null;
+const when = (t) => new Date(t).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const left = (ms) => { if (ms <= 0) return 'terminé'; const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60; return h >= 48 ? `encore ${Math.round(h / 24)} j` : h ? `encore ${h} h ${String(m).padStart(2, '0')}` : `encore ${m} min`; };
+const setDot = (id, cls) => { $(id).className = 'dot' + (cls ? ' ' + cls : ''); };
+function setState(id, cls, html) { const el = $(id); el.className = 'state' + (cls ? ' ' + cls : ''); el.innerHTML = `<i class="dot${cls ? ' ' + cls : ''}"></i><span>${html}</span>`; }
+async function getJ(path) { try { const r = await fetch(API + path); return r.ok ? await r.json() : null; } catch { return null; } }
+async function refreshDash() {
+  const [bs, st, tw, pa] = await Promise.all([getJ('/api/boss'), getJ('/api/stats'), getJ('/api/boss?arena=twitch'), getJ('/api/passage')]);
+  const t = Date.now();
+  // boss du site
+  const b = bs && bs.boss && bs.boss.status === 'active' ? bs.boss : null;
+  if (b) {
+    const pct = Math.round((b.hp / b.hpMax) * 100);
+    const tags = [b.special ? '✦ spécial' : '', b.errant ? 'errant' : '', b.wounded ? 'revient blessé' : ''].filter(Boolean).join(' · ');
+    $('#dBoss').textContent = b.name + (tags ? ` (${tags})` : '');
+    $('#dBossS').textContent = `${pct} % de vie · ${fmt(b.hp)} / ${fmt(b.hpMax)} PV · ${b.participants} joueur${b.participants > 1 ? 's' : ''} · ${left(b.endsAt - t)}`;
+    $('#dBossBar').hidden = false; $('#dBossBar i').style.width = pct + '%';
+    setDot('#dBossDot', b.special ? 'gold' : 'on');
+  } else {
+    $('#dBoss').textContent = 'Aucun boss'; $('#dBossBar').hidden = true; setDot('#dBossDot', '');
+    $('#dBossS').textContent = bs && bs.nextAt ? `Un errant arrive ${when(bs.nextAt)}` : 'Le prochain arrive avec ta prochaine vidéo.';
+  }
+  // événement XP
+  const ev = bs && bs.event && bs.event.until > t ? bs.event : null;
+  if (ev) {
+    $('#dEv').textContent = `${ev.label} · XP ×${ev.mult}`; $('#dEvS').textContent = `Jusqu'au ${when(ev.until)} (${left(ev.until - t)})`; setDot('#dEvDot', 'on');
+    setState('#evState', 'on', `<b>En cours :</b> ${esc(ev.label)} · XP ×${ev.mult}<br><span class="muted">jusqu'au ${when(ev.until)}, ${left(ev.until - t)}</span>`);
+    $('#evgo').textContent = 'Remplacer par ce nouvel événement';
+  } else {
+    $('#dEv').textContent = 'Aucun'; $('#dEvS').textContent = 'XP normale'; setDot('#dEvDot', '');
+    setState('#evState', '', 'Aucun événement en cours : XP normale.');
+    $('#evgo').textContent = "Lancer l'événement XP";
+  }
+  $('#evstop').disabled = !ev;
+  // boss spécial
+  const lastSp = (st && st.bosses || []).find((x) => x.special && x.arena === 'site');
+  const days = lastSp ? (t - lastSp.startedAt) / 86400000 : null;
+  if (b && b.special) {
+    $('#dSp').textContent = 'En cours'; $('#dSpS').textContent = `${b.name} est spécial`; setDot('#dSpDot', 'gold');
+    setState('#spState', 'gold', `<b>En cours :</b> ${esc(b.name)} est un boss spécial.`); $('#spec').disabled = true;
+  } else if (days !== null && days < 14) {
+    const next = lastSp.startedAt + 14 * 86400000;
+    $('#dSp').textContent = 'En pause'; $('#dSpS').textContent = `Prochain conseillé à partir du ${new Date(next).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`; setDot('#dSpDot', 'warn');
+    setState('#spState', 'warn', `Dernier boss spécial il y a ${Math.floor(days)} jour${Math.floor(days) > 1 ? 's' : ''}. Prochain conseillé à partir du <b>${new Date(next).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</b>.`); $('#spec').disabled = false;
+  } else {
+    $('#dSp').textContent = 'Disponible'; $('#dSpS').textContent = lastSp ? `Dernier le ${new Date(lastSp.startedAt).toLocaleDateString('fr-FR')}` : 'Jamais utilisé pour l\'instant'; setDot('#dSpDot', 'gold');
+    setState('#spState', '', `Disponible. ${b ? (b.errant ? `L'errant ${esc(b.name)} laissera la place à Trésorus.` : `<b>Attention :</b> cliquer maintenant met ${esc(b.name)} en version dorée.`) : 'Trésorus apparaîtra pour 12 h.'}`); $('#spec').disabled = false;
+  }
+  // communauté
+  if (st) {
+    $('#dPl').textContent = `${fmt(st.players)} héros`;
+    const bd = st.bossesDone || {}; const back = Object.entries(bd).filter(([k]) => Number(k) >= 2).reduce((a, [, n]) => a + n, 0);
+    $('#dPlS').textContent = `${fmt(st.active7d)} actifs cette semaine · ${back} revenu${back > 1 ? 's' : ''} sur 2 boss ou plus · Passage : ${fmt(st.passage ? st.passage.runs : 0)} course${st.passage && st.passage.runs > 1 ? 's' : ''}`;
+  }
+  // interrupteurs
+  const live = tw && tw.boss && tw.boss.status === 'active';
+  const pill = (on, a, z) => `<span class="pill${on ? '' : ' off'}"><i class="dot${on ? ' on' : ''}"></i>${on ? a : z}</span>`;
+  $('#pills').innerHTML = (AUTO ? pill(AUTO.on, 'Boss à chaque vidéo', 'Boss par vidéo coupés') + pill(AUTO.errant, 'Errants actifs', 'Errants coupés') : '')
+    + pill(pa ? pa.on : AUTO && AUTO.passage, 'Passage ouvert', 'Passage fermé')
+    + pill(live, `Boss du live en cours (${live ? esc(tw.boss.name) : ''})`, 'Pas de boss en live');
+  $('#dAt').textContent = 'Actualisé à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+$('#dRef').onclick = refreshDash;
+refreshDash(); setInterval(() => { if (!document.hidden) refreshDash(); }, 60000);
+// après chaque action réussie, le tableau de bord se met à jour
+const _status = status; status = function (text, ok) { _status(text, ok); if (ok) setTimeout(refreshDash, 800); };
+function keyState() { $('#keyst').textContent = $('#key').value ? '✓ Enregistrée sur cet appareil' : 'Elle reste sur cet appareil uniquement.'; }
+$('#key').addEventListener('change', keyState); keyState();
 </script>
 </body>
 </html>
