@@ -15,14 +15,10 @@
   let token = store.get('guilde_token');
   let DATA = null; let ME = null;
 
-  // liens réseaux
-  if (CFG.YOUTUBE_URL) $('#lnk-yt').href = CFG.YOUTUBE_URL; else $('#lnk-yt').classList.add('hidden');
-  if (CFG.TWITCH_URL) { $('#lnk-tw').href = CFG.TWITCH_URL; $('#lnk-tw').classList.remove('hidden'); }
-
   async function api(path, opts = {}) {
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = 'Bearer ' + token;
-    const r = await fetch(API + path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+    const r = await fetch(API + path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined, keepalive: !!opts.keepalive });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(j.error || 'Erreur réseau'); e.status = r.status; throw e; }
     return j;
@@ -57,7 +53,7 @@
   }
   document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const el = e.target.closest('[data-tip]'); if (el && !document.querySelector('.picker')) placeTip(el); else hideTip(); });
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-tip]'); if (el && !el.closest('[data-pick]')) placeTip(el); else hideTip(); }, true);
-  window.addEventListener('scroll', hideTip, { passive: true });
+  window.addEventListener('scroll', hideTip, { passive: true, capture: true });
 
   async function loadMe() {
     if (!token) { ME = null; return null; }
@@ -129,13 +125,14 @@
   const isSaved = (m) => !!(m && m.linked && (m.linked.google || m.linked.discord || m.linked.twitch || m.linked.login));
   const isSup = (m) => !!(m && m.supporterUntil);
   const dShort = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
-  const SUP_PILL = '<span class="sup-pill">♥ Soutien · +25 % d\'XP</span>';
+  const bonusSup = () => (DATA?.rules?.supporterXp || 0); // tant que le serveur le donne encore
+  const supTxt = () => (bonusSup() ? `♥ Soutien · +${bonusSup()} % d'XP` : '♥ Soutien');
   function supportBlock(m) {
     const S = m.support || {}; const L = m.linked || {};
     const ok = (t) => `<span class="sup-ok">✓ ${t}</span>`;
-    return `<details class="acc-sec"${isSup(m) ? '' : ''}><summary><span>Soutien</span>${isSup(m) ? '<span class="sup-pill">♥ +25 % d\'XP</span>' : '<span class="muted" style="font-size:12px">+25 % d\'XP pour les soutiens</span>'}</summary>
+    return `<details class="acc-sec" id="supsec"><summary><span>Soutien</span>${isSup(m) ? '<span class="sup-pill">♥ actif</span>' : '<span class="muted" style="font-size:12px">cadre et aura</span>'}</summary>
       <div class="acc-body">
-        <p class="muted" style="margin:0;font-size:12px">${isSup(m) ? 'Merci de soutenir la chaîne ! Ton bonus et ton badge sont actifs.' : 'Membre YouTube, abonné Twitch ou un don : même bonus, +25 % d\'XP et le badge ♥.'}</p>
+        <p class="muted" style="margin:0;font-size:12px">${isSup(m) ? 'Merci de soutenir la chaîne ! Ton cadre et ton aura sont actifs.' : 'Membre YouTube, abonné Twitch ou un don : un cadre et une aura exclusifs, et le badge ♥. Aucun avantage en combat.'}</p>
         <div class="sup-line"><b>Membre YouTube</b>${S.youtube ? ok(`jusqu'au ${dShort(S.youtube)}`) : '<span style="display:flex;gap:6px"><input id="mcode" placeholder="Code" style="width:96px;text-transform:uppercase"><button class="btn small" id="mcb">OK</button></span>'}</div>
         <div class="sup-line"><b>Abonné Twitch</b>${S.twitch ? ok('actif') : `<span class="muted" style="font-size:12px">${L.twitch ? 'automatique' : 'relie ton Twitch'}</span>`}</div>
         <div class="sup-line"><b>Don</b>${S.don ? ok(`jusqu'au ${dShort(S.don)}`) : '<span class="muted" style="font-size:12px">5 € = 30 jours</span>'}</div>
@@ -148,12 +145,12 @@
   const frameCls = (f) => (FRAME_IMG[f] ? ` fr fr-${FRAME_IMG[f]}` : '');
   const frameRing = (f) => { if (FRAME_IMG[f]) return ''; const c = frameCol(f); return c ? `box-shadow:0 0 0 2px ${c},0 0 8px ${c}66;` : ''; };
   function paintAcct() {
-    const b = $('#acct'); if (!b) return;
-    if (!ME) { b.className = 'acct guest'; b.innerHTML = '<span>Se connecter</span>'; return; }
-    b.className = 'acct';
-    b.innerHTML = `<span class="av-s${frameCls(ME.frame)}" style="${avBg(ME.hero, ME.tier)}"><span class="dot ${isSaved(ME) ? '' : 'warn'}"></span></span><span class="nm">${esc(ME.pseudo)}<small>Niv ${ME.level} · ${isSup(ME) ? '<b style="color:#c9a8ff">♥ +25 % XP</b>' : isSaved(ME) ? 'sauvegardé' : 'non sauvegardé'}</small></span><span class="acct-orb" title="Tes orbis"><span class="orbis" aria-hidden="true"></span><b id="orbn">${fmt(ME.runes || 0)}</b></span>`;
-    b.title = (isSaved(ME) ? 'Mon compte' : 'Mon compte : héros pas encore sauvegardé') + (isSup(ME) ? ' · bonus Soutien actif (+25 % d\'XP)' : '');
-    b.classList.toggle('sup', isSup(ME));
+    const b = $('#acct'); if (!b) return; $('#pur').hidden = !ME;
+    if (!ME) { b.className = 'me guest'; b.innerHTML = '<span><b>Se connecter</b></span>'; return; }
+    b.className = 'me'; const sup = isSup(ME);
+    b.innerHTML = `<i class="av-s${frameCls(ME.frame)}${sup ? ' mb' : ''}" style="${avBg(ME.hero, ME.tier)}">${isSaved(ME) ? '' : '<i class="dot"></i>'}</i><span><b>${esc(ME.pseudo)}${sup ? ' <u>♥</u>' : ''}</b><small>Niveau ${ME.level}</small><i class="xp"><i style="width:${ME.xpNext ? Math.min(100, ME.xp / ME.xpNext * 100) : 100}%"></i></i></span>`;
+    b.setAttribute('aria-label', `Mon compte, ${ME.pseudo}, niveau ${ME.level}${isSaved(ME) ? '' : ', héros pas encore sauvegardé'}`);
+    const o = fmt(ME.runes || 0); const m = $('#mo'); if (m.textContent !== o) { m.textContent = o; const p = $('#pur'); p.classList.remove('pop'); void p.offsetWidth; p.classList.add('pop'); }
   }
   function openAcct(force) {
     const pop = $('#acctpop'); const open = force ?? pop.hidden;
@@ -198,255 +195,343 @@
     $('#del').addEventListener('click', async (e) => { e.preventDefault(); if (!confirm('Supprimer définitivement ton héros, son niveau et ses objets ?')) return; await api('/api/me', { method: 'DELETE' }); token = null; store.del('guilde_token'); ME = null; openAcct(false); location.hash = '#combat'; show(); });
   }
   $('#acct').addEventListener('click', (e) => { e.stopPropagation(); openAcct(); });
-  document.addEventListener('click', (e) => { const pop = $('#acctpop'); if (!pop.hidden && !e.target.closest('.acct-wrap')) openAcct(false); });
+  $('#pur').onclick = () => { location.hash = '#butin'; };
+  $('#puce').onclick = () => { location.hash = '#combat'; };
+  document.addEventListener('click', (e) => { const pop = $('#acctpop'); if (!pop.hidden && !e.target.closest('#acct, #acctpop')) openAcct(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#acctpop').hidden) openAcct(false); });
 
   // ---------------- onglets ----------------
-  let stopTab = null;
+  let stopTab = null; let tour = 0;
+  const VUES = { combat: 'fight', passage: 'run', chaine: 'tv' }; const MENU = { butin: 'carnet', classement: 'combat' }; const PAGES = ['fiche', 'carnet', 'butin', 'classement'];
+  document.querySelector('nav').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; const h = '#' + b.dataset.tab; if (location.hash === h) show(); else location.hash = h; });
+  const nouveaute = (tab) => { // une nouveauté à la fois, discrète
+    const e = $('#nouv'); const oui = tab === 'combat' && ME && !ME.recap && !store.get('pm_news_passage'); e.hidden = !oui; if (!oui) return;
+    e.innerHTML = '<span><b>Nouveau : le Passage.</b> Cours d\'un monde à l\'autre avec ton héros. <a href="#passage">Essayer</a></span><button type="button" aria-label="Fermer">×</button>'; const fin = () => { store.set('pm_news_passage', '1'); e.hidden = true; }; e.querySelector('button').onclick = fin; e.querySelector('a').onclick = fin;
+  };
   async function show() {
-    const tab = (location.hash || '#combat').slice(1);
-    const heroId = tab.startsWith('heros/') ? decodeURIComponent(tab.slice(6)) : null;
-    document.querySelectorAll('[data-tab]').forEach((a) => a.classList.toggle('on', a.dataset.tab === (heroId ? 'classement' : tab)));
-    hideTip(); closePicker();
+    const moi = ++tour; let tab = decodeURIComponent((location.hash || '#combat').slice(1));
+    const heroId = tab.startsWith('heros/') ? tab.slice(6) : null; if (!heroId && !VUES[tab] && !PAGES.includes(tab)) tab = 'combat';
+    const menu = heroId ? 'combat' : MENU[tab] || tab; const vue = VUES[tab] || 'vapp';
+    document.querySelectorAll('nav [data-tab]').forEach((a) => { if (a.dataset.tab === menu) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    hideTip(); closePicker(); const V = $('#vapp'); const garde = V.dataset.t === tab && !V.hidden ? V.scrollTop : 0; V.dataset.t = heroId ? '' : tab;
     if (stopTab) { stopTab(); stopTab = null; }
+    for (const id of ['fight', 'run', 'tv', 'vapp']) $('#' + id).hidden = id !== vue;
+    if (!garde && vue === 'vapp') app.innerHTML = '<div class="msg">Chargement…</div>';
     try {
       if (!DATA) DATA = await api('/api/data');
-      await loadMe();
+      await loadMe(); if (moi !== tour) return;
+      if (!BOSS && tab !== 'combat' && tab !== 'chaine') loadBoss().catch(() => {}); else if (BOSS) puce();
       if (heroId) await viewHero(heroId);
       else if (tab === 'fiche') await viewSheet();
       else if (tab === 'carnet') await viewLog();
       else if (tab === 'butin') await viewLoot();
       else if (tab === 'classement') await viewTop();
+      else if (tab === 'passage') await viewPassage();
+      else if (tab === 'chaine') await viewChaine();
       else await viewFight();
-      paintVidStrip(!heroId && ['fiche', 'carnet', 'butin', 'classement'].includes(tab));
+      if (moi !== tour) return; nouveaute(tab);
     } catch (e) {
-      app.innerHTML = `<div class="msg err">Impossible de joindre le serveur du jeu (${esc(e.message)}). Réessaie dans un instant.</div>`;
+      if (moi !== tour) return; const t = `Impossible de joindre le serveur du jeu (${esc(e.message)}). Réessaie dans un instant.`;
+      if (vue !== 'vapp') { for (const id of ['fight', 'run', 'tv']) $('#' + id).hidden = true; V.hidden = false; } app.innerHTML = `<div class="msg err">${t}</div>`; console.error(e);
     }
-    window.scrollTo(0, 0);
+    V.scrollTop = garde;
   }
-  window.addEventListener('hashchange', show);
+  window.addEventListener('hashchange', () => { $('#nouv').hidden = true; show(); });
+  setInterval(() => { if (!document.hidden && DATA && $('#fight').hidden && !document.body.classList.contains('course')) loadBoss().catch(() => {}); }, 90000);
   // petit bandeau « dernière vidéo » en bas des autres onglets (la grande carte est sur Boss du moment)
   let LATEST = null;
   // Compteur d'orbis de la pastille : il monte quand le boss tombe
   function orbCount(from, to, gain) {
-    const n = $('#orbn'); const box = n?.closest('.acct-orb'); if (!n) return;
+    const n = $('#mo'); const box = $('#pur');
     const t0 = performance.now(); const dur = 1100;
     const step = (t) => { const k = Math.min(1, (t - t0) / dur); n.textContent = fmt(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
     box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
     const f = document.createElement('span'); f.className = 'orb-gain'; f.textContent = `+${fmt(gain)}`; box.appendChild(f); setTimeout(() => f.remove(), 1600);
   }
-  // Aide discrète : 3 bulles au tout premier combat, puis plus jamais
-  const COACH = [
-    'Choisis un élément : <b>Feu</b>, <b>Givre</b> ou <b>Foudre</b>. Tu peux maintenir le bouton pour enchaîner.',
-    'Trouve la <b>faiblesse</b> du boss : le bon élément fait <b>×3</b>. Attention, certains éléments le soignent.',
-    'Fais au moins <b>10 attaques</b> : si le boss tombe, tu gagnes de l\'XP, des orbis et un objet.',
-  ];
-  let coachStep = 0;
-  const coachHtml = () => `<div class="coach" id="coach"><span class="coach-n">${coachStep + 1}/${COACH.length}</span><span class="coach-t">${COACH[coachStep]}</span><button type="button" class="coach-next" id="coachnext">${coachStep < COACH.length - 1 ? 'Suivant' : 'Compris'}</button><button type="button" class="coach-x" id="coachx" aria-label="Fermer l'aide">×</button></div>`;
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('#orblooks')) { e.preventDefault(); const b = $('#lkmore'); if (b) b.click(); else $('#looks')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-    if (e.target.closest('#coachx')) { store.set('pm_help_combat', '1'); $('#coach')?.remove(); }
-    else if (e.target.closest('#coachnext')) { if (coachStep < COACH.length - 1) { coachStep += 1; const c = $('#coach'); if (c) c.outerHTML = coachHtml(); } else { store.set('pm_help_combat', '1'); $('#coach')?.remove(); } }
-  });
+  document.addEventListener('click', (e) => { if (e.target.closest('#orblooks')) { e.preventDefault(); const b = $('#lkmore'); if (b) b.click(); else $('#looks')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
   const hint = (txt) => `<span class="hint" ${tipA(txt)} tabindex="0" role="button" aria-label="Aide">?</span>`;
-  async function paintVidStrip(on) {
-    let el = $('#vidstrip');
-    if (!on) { el?.remove(); return; }
-    try { if (!LATEST) LATEST = (await api('/api/boss')).latestVideo || false; } catch { LATEST = false; }
-    if (!LATEST) return;
-    if (!el) { el = document.createElement('div'); el.id = 'vidstrip'; app.after(el); }
-    const v = LATEST;
-    el.innerHTML = `<a class="vstrip" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg" alt="" loading="lazy"><span><small>Dernière vidéo</small><b>${esc(v.title)}</b></span><em>Regarder ▸</em></a>`;
+  // ---------------- le boss, partagé par toute la page ----------------
+  let BOSS = null; // dernière réponse de /api/boss
+  let ATT = 0; // attaques tapées, pas encore comptées par le serveur
+  const mineOf = () => BOSS?.mine || { attacks: 0, damage: 0 };
+  const faites = () => Math.min(DATA.rules.attackCap, mineOf().attacks + ATT);
+  const reste = () => (BOSS?.boss?.status === 'active' ? DATA.rules.attackCap - faites() : 0);
+  const duree = (t) => { const m = Math.max(0, Math.round((t - Date.now()) / 60000)); const h = Math.floor(m / 60); return h ? `${h} h${m % 60 && h < 10 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `${Math.max(1, m)} min`; };
+  const FONDS = { velocirapoule: '#4a2413', pingloo: '#16304c', grimouille: '#20401c', 'pie-rate': '#15304a', 'tire-bouc': '#47301a', bernard: '#472613', 'jurassic-pork': '#403a16', 'king-congele': '#1c3550', pandastre: '#4a2a14', chatastrophe: '#33194a', codzilla: '#123c48', tresorus: '#4a3710', krakalin: '#4a1620' };
+  const vidId = (u) => (String(u || '').match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/) || [])[1] || '';
+  const vidImg = (id, q = 'mqdefault') => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/${q}.jpg`;
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : `il y a ${Math.round(m / 60)} h`; };
+  // Rappel du boss en cours, visible dans tous les onglets
+  function puce() {
+    const e = $('#puce'); const b = BOSS?.boss; e.hidden = !b; $('nav [data-tab=combat]').classList.toggle('afaire', reste() > 0); if (!b) return;
+    const on = b.status === 'active'; const cap = DATA.rules.attackCap; const n = faites(); const ok = on && n >= cap;
+    e.className = 'puce' + (ok || b.status === 'dead' ? ' ok' : ''); e.setAttribute('aria-label', on ? `${b.name}, ${n} attaques sur ${cap}. Voir le combat` : `${b.name}. Voir le combat`);
+    e.innerHTML = `<i><img src="${bossImg(b.kind)}" alt=""><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.500" pathLength="100"/><circle class="p" cx="20" cy="20" r="18.500" pathLength="100" stroke-dasharray="${on ? n / cap * 100 : 100} 100"/></svg></i><span><b>${on ? (ok ? 'Attaques faites' : `${n} / ${cap}`) : b.status === 'dead' ? 'Vaincu' : 'Enfui'}</b><small>${on ? (ok ? `fin dans ${duree(b.endsAt)}` : 'attaques') : b.errant ? 'errant' : 'grand boss'}</small></span>`;
+  }
+  async function loadBoss() { const s = await api('/api/boss'); if (!ATT) BOSS = s; LATEST = s.latestVideo || false; puce(); return s; }
+  const share = async (text) => {
+    try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); toast('Copié ! Colle-le où tu veux.'); } catch { toast('Copie impossible sur ce navigateur.'); }
+  };
+  const SITE = 'https://mezusky.github.io/passe-mondes/';
+  // Quand revenir : prochain boss (ou, sans information, la prochaine vidéo)
+  const nextBoss = () => {
+    if (!BOSS?.nextAt) return 'Le prochain grand boss arrive avec la prochaine vidéo.';
+    const min = Math.round((BOSS.nextAt - Date.now()) / 60000);
+    return `Prochain boss ${min < 2 ? 'dans un instant' : `dans <b>${duree(BOSS.nextAt)}</b> au plus tard`}. Plus tôt si une vidéo sort.`;
+  };
+
+  // ---------------- volet : ce combat, classement général, infos ----------------
+  async function volet(tab) {
+    const e = $('#volet'); const b = BOSS?.boss; e.hidden = false; const R = DATA.rules;
+    const cadre = (h) => { e.innerHTML = `<div class="feuille"><div class="dedans"><div class="li"><div class="ong" role="group">${[['combat', 'Ce combat'], ['general', 'Général'], ['infos', 'Aide']].map(([k, n]) => `<button type="button" data-o="${k}" aria-pressed="${tab === k}">${n}</button>`).join('')}</div><button type="button" class="bt" id="vf">Fermer</button></div>${h}</div></div>`; };
+    e.onclick = (v) => { const t = v.target.closest('button'); if (t?.dataset.o) volet(t.dataset.o); else if (t?.id === 'vf' || v.target === e) { e.hidden = true; $('#cb').focus({ preventScroll: true }); } };
+    if (tab === 'combat') {
+      const l = b?.top || [];
+      cadre(`<p class="ens">${b ? `Ensemble, vous ${b.status === 'dead' ? 'l\'avez vaincu.' : `lui avez retiré ${Math.min(99, Math.round((1 - b.hp / b.hpMax) * 100))} % de sa vie.`}` : 'Pas de combat en cours.'}</p>${l.length ? `<ol class="rg">${l.map((q, i) => `<li class="${ME && q.pseudo === ME.pseudo ? 'moi' : ''}"><i>${i + 1}</i><b>${esc(q.pseudo)}</b><span>${fmt(q.damage)}</span></li>`).join('')}</ol>` : '<p class="tx">Qui osera porter la première attaque ?</p>'}
+        ${b?.finder ? `<p class="tx"><b>${esc(b.finder)}</b> a trouvé une faiblesse.</p>` : ''}${b?.big ? `<p class="tx">Coup de l'Éclat de la Puissance : <b>${esc(b.big.pseudo)}</b>, ${fmt(b.big.dmg)}.</p>` : ''}${b?.status === 'active' && b.log?.length ? `<p class="tx">Derniers renforts : ${b.log.slice(0, 3).map((q) => `<b>${esc(q.pseudo)}</b>${q.first ? ' (premier combat)' : ''}${q.at ? ` ${ago(q.at)}` : ''}`).join(', ')}.</p>` : ''}`);
+    } else if (tab === 'infos') {
+      cadre(`<p class="tx"><b>Une attaque par seconde</b>, ${R.attackCap} par boss. Maintiens le bouton pour enchaîner. La bonne faiblesse fait <b>×3</b>.</p><p class="tx">C'est un combat de toute la communauté : le boss grossit à chaque nouveau joueur. S'il tombe, chacun gagne de l'XP, des orbis et un tirage de butin (dès <b>${R.minAttacksForLoot} attaques</b>), même absent. S'il s'enfuit, tu gardes ton XP.</p>${b ? `<p class="tx"><b>${esc(b.name)}.</b> ${b.rotationEndsAt && !b.noWeak ? 'Toutes les 10 min, elle change d\'humeur et de faiblesse. Dès que quelqu\'un la trouve, elle s\'entoure de la couleur de l\'élément.' : esc(b.mechanic || '')}</p>` : ''}<p class="tx">Sur le live Twitch, des boss surgissent aussi : tape <b>!feu</b>, <b>!givre</b> ou <b>!foudre</b> dans le tchat.</p>`);
+    } else {
+      cadre('<p class="ens">Chargement…</p>');
+      try { const { players } = await api('/api/leaderboard'); if (e.hidden) return; cadre(`<ol class="rg">${players.slice(0, 20).map((q, i) => `<li class="${q.id === ME?.id ? 'moi' : ''}"><a href="#heros/${encodeURIComponent(q.id)}"><i>${i + 1}</i><b>${esc(q.pseudo)}${q.supporter ? ' <u role="img" aria-label="soutien">♥</u>' : ''}</b><span>niveau ${q.level}</span></a></li>`).join('')}</ol><p class="tx"><a href="#classement">Voir le classement complet</a></p>`); } catch (x) { cadre(`<p class="tx">${esc(x.message)}</p>`); }
+    }
   }
 
   // ---------------- combat ----------------
+  let fxAsked = false;
+  function loadFx(cb) {
+    if (window.PMFX) { queueMicrotask(cb); return; }
+    if (fxAsked || matchMedia('(prefers-reduced-motion: reduce)').matches) return; fxAsked = true;
+    const go = () => { const x = document.createElement('script'); x.src = 'fx.js?v=1'; x.async = true; x.onload = () => fxHook && fxHook(); document.head.appendChild(x); };
+    if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
+  }
+  let fxHook = null; let prevB = null; let mort = 0; // mort : l'animation de fin joue, le butin attend
+  const know = {}; let knowId = 0; let coach = 0; let coachOn = false;
+  const setText = (s, t) => { const e = $(s); if (e.textContent !== t) e.textContent = t; };
+  const setHtml = (s, h) => { const e = $(s); if (e._h !== h) { e._h = h; e.innerHTML = h; } };
+  const COACH = [
+    'Choisis un élément : Feu, Givre ou Foudre. Maintiens le bouton pour enchaîner.',
+    'Trouve la faiblesse : le bon élément fait ×3. Attention, un autre peut le soigner.',
+    'Fais au moins 10 attaques : si le boss tombe, tu gagnes de l\'XP, des orbis et un objet.',
+  ];
   async function viewFight() {
-    let state = await api('/api/boss');
-    let queue = []; let sending = false; let lastClick = 0; let lastReward = null;
-    let hold = null; const stopHold = () => { clearInterval(hold); hold = null; };
-    ['pointerup', 'pointercancel', 'blur'].forEach((ev) => window.addEventListener(ev, stopHold));
+    let queue = []; let sending = false; let lastClick = 0; let lastReward = null; let note = '';
+    await loadBoss();
+    const known = (el) => { const b = BOSS.boss; if (knowId !== b.id) { for (const k in know) delete know[k]; knowId = b.id; } return b.weakness?.el === el ? 'weak' : b.heals === el ? 'heal' : b.rotationEndsAt ? (b.weakness ? 'normal' : undefined) : know[el]; };
+    const fx = () => {
+      const b = BOSS?.boss; const X = window.PMFX; const s = $('#stage'); if (!b || !X || $('#fight').hidden) return;
+      const enter = b.status === 'active' && store.get('pm_vu') !== `${b.id}`; if (enter) store.set('pm_vu', `${b.id}`);
+      const dead = b.status !== 'active'; const ends = prevB && prevB.id === b.id && prevB.status === 'active' && dead;
+      if (X.attach({ stage: s, kind: b.kind, dead, enter, aura: b.special ? 'foudre' : b.rotationEndsAt && b.weakness ? b.weakness.el : null }) && ends) { mort = Date.now() + 1500; setTimeout(() => { mort = 0; if (!$('#fight').hidden) butin(); }, 1550); (b.status === 'dead' ? X.die : X.flee)(); }
+      prevB = { id: b.id, status: b.status };
+    };
+    fxHook = fx; loadFx(fx);
+
+    const infos = (b) => { // une ligne ou deux sous la barre : seulement ce qui change le combat
+      const o = []; const p = BOSS.prep; const R = DATA.rules; const alive = b.status === 'active';
+      if (b.phases > 1 && alive) o.push(`Phase ${b.phase} sur ${b.phases}`);
+      if (b.special) o.push('<b>Boss spécial</b>, XP doublée et un butin en plus');
+      if (b.guardHp > 0) o.push(`<b>Gardes à abattre d'abord</b>, ${fmt(b.guardHp)} PV`);
+      if (b.prepared) o.push(`<span class="bon">Affaibli de ${b.prepared} % grâce aux errants vaincus</span>`);
+      if (b.wounded) o.push('<span class="bon">Revient blessé, 25 % de vie en moins</span>');
+      if (BOSS.event) o.push(`<b>${esc(BOSS.event.label)}</b>, XP ×${Number(BOSS.event.mult) || 2} jusqu'au ${dShort(BOSS.event.until)}`);
+      if (b.errant && alive && R.errantPrep) o.push(p?.pct >= R.errantPrepMax ? `Le prochain grand boss a déjà perdu ${p.pct} % de sa vie, le maximum` : `Vaincu, il retire ${R.errantPrep} % de vie au prochain grand boss${p?.pct ? ` (déjà ${p.pct} %)` : ''}`);
+      return o.join('. ');
+    };
+    const conseil = (b) => {
+      if (note) return note; const f = (el) => `<b class="${el}">${EL[el]}</b>`;
+      if (b.noWeak) return 'Aucune faiblesse : tous les éléments se valent.';
+      const rot = b.rotationEndsAt ? `, change dans ${Math.max(1, Math.ceil((b.rotationEndsAt - Date.now()) / 60000))} min` : ''; const soin = b.heals ? `. ${f(b.heals)} le soigne` : '';
+      if (b.weakness) return `Faiblesse : ${f(b.weakness.el)}${b.weakness.viaEsprit ? ', vue par ton Éclat' : ''}${rot}${soin}`;
+      return `Un élément fait très mal. Trouve-le${rot}${soin}.`;
+    };
     const render = () => {
-      const b = state.boss;
-      if (!b) { app.innerHTML = `<div class="card" style="padding:28px"><h2 style="margin:0 0 8px">Aucun boss pour l'instant</h2><p class="soft">${nextBoss()}</p>${state.latestVideo ? `<a class="vid" href="https://www.youtube.com/watch?v=${encodeURIComponent(state.latestVideo.id)}" target="_blank" rel="noopener" style="max-width:360px;margin-top:14px"><img src="https://i.ytimg.com/vi/${encodeURIComponent(state.latestVideo.id)}/mqdefault.jpg" alt=""><b>${esc(state.latestVideo.title)}</b></a>` : ''}</div>`; return; }
-      const alive = b.status === 'active';
-      const pct = Math.max(0, (b.hp / b.hpMax) * 100);
-      const weak = b.noWeak ? '<span class="chip unk">Aucune</span> <span class="muted">tous les éléments se valent</span>' : b.weakness ? `<span class="chip ${b.weakness.el}">${EL[b.weakness.el]}</span> <span class="muted">${b.weakness.viaEsprit ? 'vue grâce à ton Éclat de l\'Esprit' : 'découverte par ' + esc(b.weakness.by)}</span>` : '<span class="chip unk">???</span> <span class="muted">à découvrir : essaie les trois éléments</span>';
-      const rot = alive && b.rotationEndsAt && !b.noWeak; // Chatastrophe : faiblesse qui change toutes les 10 min
-      const rotLeft = rot ? Math.max(1, Math.ceil((b.rotationEndsAt - Date.now()) / 60000)) : 0;
-      const weakRow = weak + (rot ? ` <span class="muted">· change dans ${rotLeft} min</span>` : '');
-      const aura = rot && b.weakness ? ` style="filter:drop-shadow(0 0 14px var(--${b.weakness.el})) drop-shadow(0 0 4px var(--${b.weakness.el}))"` : '';
-      const mechanic = rot ? 'Toutes les 10 min, elle change d\'humeur et de faiblesse. Dès que quelqu\'un la trouve, elle s\'entoure de la couleur de l\'élément.' : b.mechanic;
-      const mine = state.mine || { attacks: 0, damage: 0 };
-      const ends = alive ? timeLeft(b.endsAt) : b.status === 'dead' ? 'Vaincu !' : 'Il s\'est enfui…';
-      const newsOrbis = !store.get('pm_news_orbis') ? `<div class="news" id="news" data-k="pm_news_orbis"><span class="orbis big" aria-hidden="true"></span><div><b>Nouveau : les Orbis !</b> <span class="soft">Gagne-les en combattant (à chaque boss) et dépense-les en objets au <a href="#butin">Comptoir des Mondes</a>, ou en titres et cadres sur ta fiche.</span></div><button class="news-x" id="newsx" aria-label="Fermer">×</button></div>` : '';
-      const news = !ME || ME.recap ? '' : !store.get('pm_news_talents') ? `<div class="news" id="news" data-k="pm_news_talents"><img class="news-ico" src="img/medaille-force-100.webp" alt=""><div><b>Nouveau : les talents !</b> <span class="soft">À 25, 50 et 100 points dans une stat, tu débloques un talent : Champion, Coup de chance, Main heureuse… Choisis tes deux voies sur <a href="#fiche">ta fiche</a>. Redistribution gratuite offerte à tous.</span></div><button class="news-x" id="newsx" aria-label="Fermer">×</button></div>` : newsOrbis;
-      app.innerHTML = `${recapHtml()}${news}
-      <div class="fight">
-        <section class="card boss-card" aria-label="Boss du moment">
-          <div class="stage ${b.phase === 2 ? 'p2' : ''} ${alive ? '' : 'dead'} ${b.diving ? 'diving' : ''} ${b.special ? 'special' : ''}" id="stage">
-            <img src="${bossImg(b.kind)}" alt="${esc(b.name)}"${aura}>
-            <div class="flash" id="flash"></div>
-            ${b.rage ? '<div class="banner" style="color:#ff8a5c">Roulade de rage : coups ×2 !</div>' : ''}
-            ${b.diving ? '<div class="banner" style="color:#6cb8ff">Il a plongé… il remonte dans un instant</div>' : ''}
-            ${b.big ? `<div class="banner" style="top:auto;bottom:14px">Coup de l'Éclat de la Puissance : ${esc(b.big.pseudo)} · ${fmt(b.big.dmg)}</div>` : ''}
-          </div>
-          <div class="boss-info">
-            ${b.video ? `<div class="muted" style="font-size:13px">Réveillé par la vidéo <a href="${esc(b.video.url)}" target="_blank" rel="noopener" style="color:var(--text);font-weight:600">« ${esc(b.video.title)} »</a></div>` : ''}
-            <div class="row"><div><div class="serif" style="font-size:28px">${esc(b.name)}</div><div class="soft" style="font-size:14px">${esc(b.title)}${b.phases > 1 ? ` · phase ${b.phase}/2` : ''}</div>${b.special ? '<div style="color:var(--L);font-size:13px;font-weight:700;margin-top:4px">✦ Boss spécial · XP doublée · un butin en plus</div>' : ''}${b.errant ? '<div class="soft" style="font-size:13px;margin-top:4px">Boss errant : plus petit, il rapporte moitié moins d\'XP et d\'orbis. Il part si une nouvelle vidéo sort.</div>' : ''}${b.wounded ? '<div style="color:#ff8a8a;font-size:13px;font-weight:700;margin-top:4px">✚ Revient blessé : il s\'est enfui la dernière fois, il a 25 % de PV en moins</div>' : ''}${state.event ? `<div style="color:var(--givre);font-size:13px;font-weight:700;margin-top:4px">✦ ${esc(state.event.label)} · XP ×${Number(state.event.mult) || 2} jusqu'au ${new Date(state.event.until).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>` : ''}</div>
-              <div style="text-align:right;font-size:13px" class="muted">${ends}<br>${fmt(b.participants)} joueur${b.participants > 1 ? 's' : ''}</div></div>
-            <div class="bar"><div style="width:${pct}%"></div></div>
-            <div class="row" style="font-size:12px"><span class="muted">${fmt(b.hp)} / ${fmt(b.hpMax)} PV</span>${alive || b.weakness || b.noWeak ? `<span>Faiblesse : ${weakRow}</span>` : ''}</div>
-            ${b.guardHp > 0 ? `<div class="label" style="color:var(--givre)">Gardes à abattre d'abord : ${fmt(b.guardHp)} PV</div>` : ''}
-            ${alive && !store.get('pm_help_combat') && !mine.attacks ? coachHtml() : ''}
-            ${alive && mine.attacks && !store.get('pm_help_combat') ? (store.set('pm_help_combat', '1'), '') : ''}
-            ${alive ? `<div class="attacks">${['feu', 'givre', 'foudre'].map((e, i) => `<button class="atk ${e}" data-el="${e}" type="button">${EL[e]}<kbd>${i + 1}</kbd><span class="cd"></span></button>`).join('')}</div>
-            <div class="row" style="font-size:13px"><span class="muted">Tes attaques comptées : <b style="color:var(--text)">${mine.attacks}</b> / ${DATA.rules.attackCap} · dégâts : ${fmt(mine.damage)}</span>${b.heals ? `<span style="color:#5be38a">Attention : ${EL[b.heals]} le soigne</span>` : ''}</div>`
-            : `${b.story ? `<div class="msg"><div class="label" style="color:var(--L);margin-bottom:6px">La chronique du combat</div><span style="line-height:1.5">${esc(b.story)}</span><br><button class="btn small" id="shstory" type="button" style="margin-top:10px">Copier</button></div>` : ''}<div class="msg">${b.status === 'dead' ? 'Le boss est tombé ! L\'XP et le butin arrivent sur ta fiche en quelques instants.' : b.errant ? 'Le boss errant est reparti. Tu gardes l\'XP de participation.' : 'Le boss s\'est enfui. Tu gardes l\'XP de participation, ton effort compte pour son objet garanti, et il reviendra blessé.'}</div>`}
-            ${alive ? goal(mine, b) : ''}
-            ${!ME && alive ? '<div class="muted" style="font-size:13px">Pas encore de héros ? Attaque quand même : il est créé à ta première attaque, tu le personnaliseras après.</div>' : ''}
-            <div class="muted" style="font-size:13px">${alive ? esc(mechanic) : nextBoss()}</div>
-            <div id="rew"></div>
-          </div>
-        </section>
-        <aside class="side">
-          <div class="card"><div class="label" style="color:var(--L)">${alive && b.participants < 4 && (b.top || []).length ? 'Les pionniers du combat' : 'Top des dégâts'}</div>
-            ${(b.top || []).length ? `<ol class="top">${b.top.slice(0, 5).map((p) => `<li>${esc(p.pseudo)}${alive && p.first && b.participants < 4 ? ' <small class="muted">premier combat</small>' : ''} <span>${fmt(p.damage)}</span></li>`).join('')}</ol>` : `<p class="soft" style="font-size:14px;margin:8px 0 0">${alive ? 'Qui osera porter la première attaque ?' : 'Personne n\'a combattu ce boss.'}</p>`}
-            ${b.finder ? `<p class="soft" style="font-size:13px;margin:10px 0 0">💡 <b>${esc(b.finder)}</b> a trouvé une faiblesse</p>` : ''}
-            ${alive && (b.log || []).length ? `<div class="label" style="margin-top:14px">Derniers renforts</div>${b.log.slice(0, 3).map((p) => `<p class="soft" style="font-size:13px;margin:6px 0 0"><b>${esc(p.pseudo)}</b>${p.first ? ', premier combat' : ''}${p.at ? ` <span class="muted">· ${ago(p.at)}</span>` : ''}</p>`).join('')}` : ''}</div>
-          ${state.latestVideo ? `<div class="card"><div class="label" style="color:#ff4d5e">Dernière vidéo</div>
-            <a class="vid" href="https://www.youtube.com/watch?v=${encodeURIComponent(state.latestVideo.id)}" target="_blank" rel="noopener" style="margin-top:10px"><img src="https://i.ytimg.com/vi/${encodeURIComponent(state.latestVideo.id)}/mqdefault.jpg" alt="" loading="lazy"><b>${esc(state.latestVideo.title)}</b></a>
-            ${state.note ? `<p class="soft" style="font-size:13px;line-height:1.5;margin:10px 0 0">« ${esc(state.note)} » <span class="muted">Mezusky</span></p>` : ''}
-            <div style="display:flex;gap:8px;margin-top:10px">${CFG.YOUTUBE_URL ? `<a class="btn small" href="${esc(CFG.YOUTUBE_URL)}" target="_blank" rel="noopener" style="text-decoration:none">YouTube</a>` : ''}${CFG.TWITCH_URL ? `<a class="btn small" href="${esc(CFG.TWITCH_URL)}" target="_blank" rel="noopener" style="text-decoration:none">Twitch</a>` : ''}</div></div>` : ''}
-          <div class="card"><div class="label" style="color:var(--givre)">Comment ça marche</div>
-            <p class="soft" style="font-size:13px;line-height:1.5;margin:8px 0 0">Choisis un élément et tape. La bonne faiblesse fait <b>×3</b>. Maintiens le bouton pour enchaîner (une attaque par seconde), ${DATA.rules.attackCap} attaques par boss. Le boss grossit à chaque nouveau joueur : c'est un combat de toute la communauté. Quand il tombe, chacun gagne de l'XP et un tirage de butin (dès ${DATA.rules.minAttacksForLoot} attaques). S'il s'enfuit, tu gardes ton XP et il revient blessé la fois suivante.</p>
-            <p class="soft" style="font-size:13px;line-height:1.5;margin:8px 0 0">Sur le live Twitch, des boss surgissent aussi : tape <b>!feu</b>, <b>!givre</b> ou <b>!foudre</b> dans le chat.</p></div>
-        </aside>
-      </div>`;
-      // clic = une attaque ; bouton maintenu = une attaque par seconde
-      // (le relâchement est écouté sur toute la page : la carte est redessinée pendant qu'on maintient, le bouton d'origine n'existe plus)
-      app.querySelectorAll('.atk').forEach((btn) => {
-        btn.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.button) return; attack(btn.dataset.el); stopHold(); hold = setInterval(() => attack(btn.dataset.el), 1000); });
-        btn.addEventListener('pointerleave', () => { if (btn.isConnected) stopHold(); });
-        btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); attack(btn.dataset.el); } });
-      });
-      if (justCreated) { justCreated = false; $('#rew').innerHTML = `<div class="msg">Ton héros <b>${esc(ME.pseudo)}</b> est né ! Personnalise-le (pseudo, garçon ou fille) dans <a href="#fiche">Ma fiche</a>.</div>`; }
+      if ($('#fight').hidden) return; const b = BOSS.boss; const cap = DATA.rules.attackCap; puce();
+      $('#live').href = CFG.TWITCH_URL || '#';
+      if (!b) { setText('#nm', 'Tout est calme'); setText('#ti', 'Aucun boss pour l\'instant'); setText('#tg', ''); $('#stage').hidden = true; ['.hp', '.nums', '#rt', '#sig'].forEach((s) => { $('#fight ' + s).hidden = true; }); $('#fight').classList.add('fini'); $('#coach').hidden = true; $('#fait').hidden = false; setHtml('#fait', `<p>${nextBoss()}</p><div class="acts"><a class="bt or" href="#passage">Courir</a></div>`); video(BOSS.latestVideo && { ...BOSS.latestVideo, url: `https://www.youtube.com/watch?v=${BOSS.latestVideo.id}` }, 'Dernière vidéo'); return; }
+      const alive = b.status === 'active'; const mine = mineOf(); const n = faites(); const fini = alive && n >= cap; const p = Math.max(0, b.hp / b.hpMax);
+      $('#stage').hidden = false; ['.hp', '.nums'].forEach((s) => { $('#fight ' + s).hidden = false; });
+      document.documentElement.style.setProperty('--w', FONDS[b.kind] || '#1a1c22');
+      setText('#nm', b.name); setText('#ti', b.title); const im = $('#im'); const src = bossImg(b.kind); if (im.dataset.s !== src) { im.dataset.s = src; im.src = src; im.alt = b.name; }
+      const st = $('#stage').classList; st.toggle('dead', !alive); st.toggle('diving', !!b.diving); st.toggle('special', !!b.special); $('#fight').classList.toggle('dead', !alive);
+      setText('#tg', alive ? `${b.errant ? 'Errant' : 'Grand boss'}, encore\u00a0${duree(b.endsAt).replace(/ /g, '\u00a0')}` : b.status === 'dead' ? 'Vaincu' : 'Il s\'est enfui');
+      $('#ha').style.transform = $('#hb').style.transform = `scaleX(${p})`; setText('#pv', `${fmt(Math.max(0, b.hp))} / ${fmt(b.hpMax)} PV`);
+      const rang = ME ? (b.top || []).findIndex((q) => q.pseudo === ME.pseudo && q.attacks) : -1; setText('#cb', b.participants ? `${b.participants} joueur${b.participants > 1 ? 's' : ''}${rang >= 0 ? `, toi ${rang + 1}${rang ? 'e' : 'er'}` : ''}` : 'Classement et aide');
+      $('#rt').hidden = !alive; if (alive) setHtml('#rt', `<span class="tr" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i < n ? 'ok' : ''}${i === 9 ? ' cap' : ''}"></i>`).join('')}</span><span><b>${n}</b> / ${cap} attaques${n >= DATA.rules.minAttacksForLoot ? ', butin assuré s\'il tombe' : `, encore ${DATA.rules.minAttacksForLoot - n} pour le butin`}</span>`);
+      const sg = infos(b); $('#sig').hidden = !sg; setHtml('#sig', sg);
+      video(b.video, 'Réveillé par la vidéo'); if (!b.video && !b.errant) video(BOSS.latestVideo && { ...BOSS.latestVideo, url: `https://www.youtube.com/watch?v=${BOSS.latestVideo.id}` }, 'Dernière vidéo');
+      if (!b.video && b.errant) setHtml('#lien', '<p><b>Le prochain grand boss arrivera avec la prochaine vidéo.</b></p>');
+      const ban = b.diving ? 'Il a plongé, il remonte dans un instant' : b.rage && alive ? 'Rage : les coups comptent double' : ''; $('#ban').hidden = !ban; setText('#ban', ban);
+      setHtml('#hint', alive ? conseil(b) : '');
+      $('#fight').classList.toggle('fini', fini || !alive); $('#fait').hidden = !(fini || !alive);
+      if (fini) { const need = ME?.xpNext ? Math.max(0, ME.xpNext - ME.xp) : 0; setHtml('#fait', `<h2 class="cz">Tes ${cap} attaques sont faites</h2><p>${fmt(mine.damage)} dégâts. S'il tombe dans les ${duree(b.endsAt)} qui restent, tu reçois ton XP et ton butin, même absent.${need ? ` Encore ${fmt(need)} XP avant le niveau ${ME.level + 1}.` : ''}</p><div class="acts"><a class="bt or" href="#passage">Courir</a><button type="button" class="bt" data-f="renfort">Appeler du renfort</button></div>`); }
+      if (!alive) setHtml('#fait', `<h2 class="cz">${b.status === 'dead' ? 'Il est tombé' : b.errant ? 'L\'errant est reparti' : 'Il s\'est enfui'}</h2>${b.story ? `<p class="recit">${esc(b.story)}</p>` : `<p>${b.status === 'dead' ? 'L\'XP et le butin arrivent sur ta fiche.' : b.errant ? 'Tu gardes l\'XP de participation.' : 'Tu gardes ton XP, et il reviendra blessé.'}</p>`}<p>${nextBoss()}</p><div class="acts"><a class="bt or" href="#passage">Courir</a>${b.story ? '<button type="button" class="bt" data-f="recit">Partager</button>' : ''}</div>`);
+      if (mine.attacks && !coachOn) store.set('pm_help_combat', '1'); coachOn = alive && !fini && !store.get('pm_help_combat');
+      $('#coach').hidden = !coachOn; if (coachOn) setHtml('#coach', `<span>${COACH[coach]}</span><button type="button" id="coachnext">${coach < COACH.length - 1 ? 'Suivant' : 'Compris'}</button>`);
+      fx();
     };
-    // Quand revenir : compte à rebours du prochain boss (ou, sans information, la prochaine vidéo)
-    const nextBoss = () => {
-      if (!state.nextAt) return 'Prochain boss : il arrive avec la prochaine vidéo de la chaîne.';
-      const min = Math.max(0, Math.round((state.nextAt - Date.now()) / 60000));
-      const when = min < 2 ? 'dans un instant' : `dans <b style="color:var(--text)">${min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`}</b> au plus tard`;
-      return `Prochain boss ${when}. Plus tôt si une nouvelle vidéo sort.`;
-    };
-    // Le prochain but du joueur, une fois ses attaques faites
-    const goal = (mine, b) => {
-      if (!ME || mine.attacks < DATA.rules.attackCap) return '';
-      const need = ME.xpNext ? Math.max(0, ME.xpNext - ME.xp) : 0;
-      return `<div class="msg"><b>Tes ${DATA.rules.attackCap} attaques sont faites, bien joué !</b><br>${need ? `Il te manque <b>${fmt(need)} XP</b> pour le niveau ${ME.level + 1}. ` : ''}L'XP${b.status === 'active' ? ' et le butin tombent' : ' tombe'} à la fin du combat : plus on est nombreux à taper, plus vite il tombe.${b.status === 'active' ? '<br><button class="btn small" id="shfight" type="button" style="margin-top:10px">Appeler du renfort</button>' : ''}</div>`;
-    };
-    const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : `il y a ${Math.round(m / 60)} h`; };
-    const timeLeft = (t) => { const ms = t - Date.now(); if (ms <= 0) return 'Se termine…'; const h = Math.floor(ms / 3600000); const m = Math.floor((ms % 3600000) / 60000); return `Disparaît dans <b style="color:var(--text)">${h} h ${m} min</b>`; };
+    const video = (v, t) => { const id = v && (v.id || vidId(v.url)); setHtml('#lien', id ? `<a href="${esc(v.url)}" target="_blank" rel="noopener"><img src="${vidImg(id)}" alt=""><span><small>${t}</small>${esc(v.title)}</span></a>` : ''); };
+    const dire = (t, ms = 2600) => { note = t; render(); clearTimeout(dire.t); dire.t = setTimeout(() => { note = ''; render(); }, ms); };
+    const num = (t, c, col) => { const d = document.createElement('div'); d.className = 'num ' + c; d.textContent = t; d.style.left = 38 + Math.random() * 24 + '%'; d.style.top = 24 + Math.random() * 28 + '%'; if (col) d.style.color = `var(--${col})`; $('#stage').append(d); setTimeout(() => d.remove(), 1050); };
+    const buzz = (p) => { try { navigator.vibrate?.(p); } catch { /* */ } };
 
     async function attack(el) {
-      const t = Date.now();
-      if (t - lastClick < 1000) return; // une attaque par seconde
-      lastClick = t;
-      app.querySelectorAll('.atk .cd').forEach((c) => { c.style.transition = 'none'; c.style.width = '100%'; requestAnimationFrame(() => { c.style.transition = 'width 1s linear'; c.style.width = '0'; }); });
-      const stage = $('#stage'); if (stage) { stage.classList.remove('hit'); void stage.offsetWidth; stage.classList.add('hit'); }
-      const f = $('#flash'); if (f) { f.style.background = `var(--${el})`; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
-      queue.push(el);
-      if (!ME) { try { await ensurePlayer(); } catch (e) { $('#rew').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; } }
+      const b = BOSS?.boss; const t = Date.now();
+      if (!b || b.status !== 'active' || !$('#loot').hidden || t - lastClick < 1000) return; // une attaque par seconde
+      if (faites() >= DATA.rules.attackCap) { stopHold(); return; }
+      lastClick = t; const k = known(el); window.PMFX?.attack(el, k || 'normal'); buzz(12);
+      if (!window.PMFX) { const s = $('#stage'); s.classList.remove('hit'); void s.offsetWidth; s.classList.add('hit'); }
+      queue.push(el); ATT = queue.length + envoi; render(); if (!k) setTimeout(flush, 260); // élément pas encore essayé : on montre vite son effet
+      if (!ME) { try { await ensurePlayer(); } catch (e) { queue = []; ATT = envoi; dire(`<span class="err1">${esc(e.message)}</span>`, 5000); } }
     }
+    let envoi = 0;
     async function flush() {
       if (sending || !queue.length || !token) return;
-      sending = true; const list = queue.splice(0, 30);
+      sending = true; const list = queue.splice(0, 30); envoi = list.length;
       try {
-        const r = await api('/api/attack', { method: 'POST', body: { attacks: list, bossId: state.boss?.id } });
-        if (r.late) { $('#rew').innerHTML = `<div class="msg">Éclat du Temps : participation tardive, +${r.xp} XP.</div>`; sending = false; return; }
-        state = { ...state, boss: r.boss, mine: r.mine };
-        render();
-        showNumbers(r.results || []);
-        if (r.results?.some((x) => x.luck)) toast('Coup de chance : un butin de plus t\'attend si le boss tombe !');
+        const r = await api('/api/attack', { method: 'POST', body: { attacks: list, bossId: BOSS.boss?.id } });
+        envoi = 0; ATT = queue.length; if (r.late) { sending = false; dire(`Éclat du Temps : participation tardive, +${r.xp} XP.`, 5000); return; }
+        BOSS = { ...BOSS, boss: r.boss, mine: r.mine }; const L = r.results || [];
+        for (const x of L) if (!x.dive) { const was = know[x.el]; know[x.el] = x.heal !== undefined ? 'heal' : x.weak ? 'weak' : 'normal'; if (!was && know[x.el] !== 'normal' && r.boss.status === 'active') window.PMFX?.attack(x.el, know[x.el]); if (!was && know[x.el] === 'heal') setTimeout(() => dire('Aïe. Celui-là le soigne.')); }
+        L.forEach((x, i) => setTimeout(() => { if (x.dive) num('plouf', ''); else if (x.heal !== undefined) num(`+${fmt(x.heal)} PV`, 'soin'); else { num((x.crit ? 'CRIT ' : '') + fmt(x.dmg), x.crit || x.weak ? 'big' : '', x.crit || x.weak ? '' : x.el); if (x.crit) buzz([20, 30, 40]); } }, i * 120));
         if (r.reward) lastReward = { ...r.reward, bossId: r.boss.id, kind: r.boss.kind, arena: 'site', outcome: r.outcome, at: Date.now(), damage: r.mine?.damage || 0, attacks: r.mine?.attacks || 0 };
-        if (r.outcome) fetchRecap();
-        if (r.results?.some((x) => x.discovered)) toast(`Tu as découvert la faiblesse : ${EL[r.results.find((x) => x.discovered).el]} !`);
-      } catch (e) { $('#rew') && ($('#rew').innerHTML = `<div class="msg err">${esc(e.message)}</div>`); }
+        render(); if (r.outcome) fetchRecap();
+        const d = L.find((x) => x.discovered); if (d) dire(`Faiblesse trouvée : <b class="${d.el}">${EL[d.el]}</b> ! Ton nom entre dans le carnet.`, 4200); else if (L.some((x) => x.luck)) dire('Coup de chance : un butin de plus t\'attend s\'il tombe.', 4200);
+      } catch (e) { envoi = 0; ATT = queue.length; dire(`<span class="err1">${esc(e.message)}</span>`, 5000); }
       sending = false;
     }
-    function showNumbers(res) {
-      const stage = $('#stage'); if (!stage) return;
-      res.forEach((x, i) => setTimeout(() => {
-        const n = document.createElement('div');
-        n.className = 'num' + (x.crit ? ' crit' : '') + (x.weak ? ' weak' : '') + (x.heal !== undefined ? ' heal' : '');
-        n.style.left = (25 + Math.random() * 50) + '%'; n.style.top = (30 + Math.random() * 30) + '%';
-        n.style.color = x.heal !== undefined ? '' : (x.weak ? '#fff' : `var(--${x.el})`);
-        n.textContent = x.dive ? 'plouf' : x.heal !== undefined ? `+${x.heal} PV` : (x.crit ? 'CRIT ' : '') + x.dmg + (x.weak ? ' ×3' : '');
-        stage.appendChild(n); setTimeout(() => n.remove(), 1200);
-      }, i * 120));
-    }
+
     // Récap de fin de combat : reste affiché tant que le joueur ne l'a pas fermé, même s'il n'était pas là à la fin
-    const recapHtml = () => {
-      const rw = ME && ME.recap; if (!rw || Date.now() - rw.at > 14 * 86400000) return '';
-      const win = rw.outcome === 'dead'; const name = DATA.bosses[rw.kind]?.name || 'Le boss';
-      const items = (rw.loot || []).map((l) => {
-        const d = DATA.items[l.key] || DATA.eclats[l.key];
-        return `<div class="it" style="border-top-color:var(--${l.eclat ? 'M' : DATA.items[l.key].rarity})"><img class="ico" src="${itemImg(l.key)}" alt=""><b>${esc(d.name)}</b>${l.duplicate ? `<span class="muted">déjà obtenu · +${l.runes ?? 0} orbis</span>` : `<span class="muted">${l.eclat ? RNAME.M : RNAME[DATA.items[l.key].rarity]}</span>`}</div>`;
-      }).join('');
-      const stat = (v, l) => `<div class="rc-s"><b>${v}</b><span>${l}</span></div>`;
-      return `<div class="recap" id="recap" style="margin-bottom:16px;position:relative;padding-right:44px"><div class="rc-h"><span class="serif">${win ? 'Victoire !' : 'Il s\'est enfui…'}</span><span class="muted">${esc(name)}${win ? ' est tombé' : ', mais ton combat compte'}${rw.arena === 'twitch' ? ' pendant le live' : ''}</span><button class="news-x" id="rcx" style="position:absolute;top:10px;right:10px" aria-label="Fermer">×</button></div>
-        <div style="display:flex;flex-wrap:wrap;gap:12px 32px"><div style="display:flex;flex-direction:column;gap:8px"><div class="rc-l">Ton combat</div>
-        <div class="rc-row">${stat(fmt(rw.damage), 'dégâts')}${stat(rw.attacks, 'attaques')}${rw.crits ? stat(rw.crits, rw.crits > 1 ? 'critiques' : 'critique') : ''}${rw.champion ? stat('👑', 'Champion') : ''}</div>
-        </div><div style="display:flex;flex-direction:column;gap:8px"><div class="rc-l">Tes gains</div>
-        <div class="rc-row">${stat(`+${fmt(rw.xp)}`, 'XP')}${rw.runes ? stat(`<span class="orbis" aria-hidden="true"></span> +${rw.runes}`, 'orbis') : ''}${rw.levels ? stat(`+${rw.levels}`, rw.levels > 1 ? 'niveaux' : 'niveau') : ''}</div>
-        </div><div style="display:flex;flex-direction:column;gap:8px">${items ? `<div class="rc-l">Ton butin</div><div class="inv">${items}</div>` : win ? '<div class="muted" style="font-size:13px">Pas de butin cette fois (il faut 10 attaques).</div>' : ''}</div></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn small" href="#butin" style="text-decoration:none">Dépenser mes orbis</a>${win ? '<button class="btn small" id="shwin" type="button">Partager</button>' : ''}</div></div>`;
-    };
-    const closeRecap = () => { if (ME) ME.recap = null; $('#recap')?.remove(); api('/api/me/recap', { method: 'POST' }).catch(() => { /* on le reproposera */ }); };
-    // Partage : un petit texte à coller partout, sans dévoiler la faiblesse du boss
-    const SITE = 'https://mezusky.github.io/passe-mondes/';
-    const share = async (text) => {
-      try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; } } catch (e) { if (e.name === 'AbortError') return; }
-      try { await navigator.clipboard.writeText(text); toast('Copié ! Colle-le où tu veux.'); } catch { toast('Copie impossible sur ce navigateur.'); }
-    };
-    const shareFight = () => {
-      const b = state.boss; const left = Math.max(1, Math.ceil((b.hp / b.hpMax) * 100)); const n = Math.max(1, Math.round(left / 10));
-      share(`⚔️ Passe-Mondes : ${fmt(state.mine?.damage || 0)} dégâts sur ${b.name} !\n${'🟥'.repeat(n)}${'⬛'.repeat(10 - n)} il lui reste ${left} % de vie\nTu viens le finir avec nous ?\n${SITE}`);
-    };
-    const shareWin = () => {
-      const rw = ME.recap; const best = (rw.loot || []).filter((l) => !l.duplicate).map((l) => (DATA.items[l.key] || DATA.eclats[l.key]).name);
-      share(`🏆 Passe-Mondes : ${DATA.bosses[rw.kind].name} est tombé !\n⚔️ ${fmt(rw.damage)} dégâts${rw.crits ? ` · 💥 ${rw.crits} critique${rw.crits > 1 ? 's' : ''}` : ''}${best.length ? `\n🎁 ${best.join(', ')}` : ''}\nLe prochain, c'est avec toi ?\n${SITE}`);
+    const butin = () => {
+      const rw = ME?.recap; const e = $('#loot'); if (!rw || Date.now() - rw.at > 14 * 86400000) { e.hidden = true; return; } if (mort > Date.now() || !e.hidden) return;
+      const win = rw.outcome === 'dead'; const col = { C: '#a9a9b2', R: '#4d9fff', E: '#a970ff', L: '#e0a83a', M: '#ff5c8a' }; const L = (rw.loot || []).map((l) => ({ ...l, d: DATA.items[l.key] || DATA.eclats[l.key], r: l.eclat ? 'M' : DATA.items[l.key]?.rarity || 'C' })).filter((l) => l.d);
+      const top = L.length ? L.map((l) => l.r).sort((a, b) => 'MLERC'.indexOf(a) - 'MLERC'.indexOf(b))[0] : 'L'; e.style.setProperty('--r', win ? col[top] : '#6b7280');
+      e.innerHTML = `${win ? '<div class="ray"></div>' : ''}<h2 class="cz">${win ? 'Victoire' : 'Il s\'est enfui'}</h2><p class="sub2">${esc(DATA.bosses[rw.kind]?.name || 'Le boss')}${win ? ' est tombé' : ', mais ton combat compte'}${rw.arena === 'twitch' ? ' pendant le live' : ''}</p>${L.length ? `<div class="cts">${L.map((l, i) => `<div class="c1" style="--r:${col[l.r]};--i:${i}"><img src="${itemImg(l.key)}" alt=""><b>${esc(l.d.name)}</b><small>${l.duplicate ? `Déjà à toi, +${l.runes ?? 0} orbis` : RNAME[l.r]}</small></div>`).join('')}</div>` : win ? `<p class="sub2">Pas de butin cette fois : il faut ${DATA.rules.minAttacksForLoot} attaques.</p>` : ''}<div class="chf"><b class="xp1">+${fmt(rw.xp)} XP</b>${rw.runes ? `<b class="or1">+${fmt(rw.runes)} orbis</b>` : ''}${rw.levels ? `<b class="xp1">+${rw.levels} niveau${rw.levels > 1 ? 'x' : ''}</b>` : ''}</div><div class="chf"><span><b>${fmt(rw.damage)}</b> dégâts</span><span><b>${rw.attacks}</b> attaques</span>${rw.crits ? `<span><b>${rw.crits}</b> critique${rw.crits > 1 ? 's' : ''}</span>` : ''}${rw.champion ? '<span><b>Champion</b></span>' : ''}</div><div class="acts"><button type="button" class="bt or" id="rcx">Continuer</button>${win ? '<button type="button" class="bt" id="shwin">Partager</button>' : ''}</div>`;
+      e.hidden = false; $('#nouv').hidden = true; $('#rcx').onclick = () => { ME.recap = null; e.hidden = true; api('/api/me/recap', { method: 'POST' }).catch(() => { /* on le reproposera */ }); render(); };
+      const sw = $('#shwin'); if (sw) sw.onclick = () => { const best = L.filter((l) => !l.duplicate).map((l) => l.d.name); share(`🏆 Passe-Mondes : ${DATA.bosses[rw.kind].name} est tombé !\n⚔️ ${fmt(rw.damage)} dégâts${rw.crits ? ` · 💥 ${rw.crits} critique${rw.crits > 1 ? 's' : ''}` : ''}${best.length ? `\n🎁 ${best.join(', ')}` : ''}\nLe prochain, c'est avec toi ?\n${SITE}`); };
     };
     // Le combat est fini et j'y étais : va chercher mon récap (les récompenses arrivent par groupes, on réessaie)
     let recapFor = 0;
     const fetchRecap = async () => {
-      const b = state.boss; if (!ME || !b || b.status === 'active' || !state.mine?.attacks || recapFor === b.id || Date.now() - b.endedAt > 3600000) return;
-      const from = ME.runes || 0; await loadMe(); paintAcct();
+      const b = BOSS.boss; if (!ME || !b || b.status === 'active' || !BOSS.mine?.attacks || recapFor === b.id || Date.now() - b.endedAt > 3600000) return;
+      const from = ME.runes || 0; await loadMe();
       if (ME && !ME.recap && lastReward?.bossId === b.id) ME.recap = lastReward;
-      if (ME?.recap?.bossId === b.id) { recapFor = b.id; if (ME.recap.runes) orbCount(from, ME.runes, ME.recap.runes); render(); }
+      if (ME?.recap?.bossId === b.id) { recapFor = b.id; if (ME.recap.runes) orbCount(from, ME.runes, ME.recap.runes); render(); butin(); }
     };
-    const onKey = (e) => { const k = { 1: 'feu', 2: 'givre', 3: 'foudre' }[e.key]; if (k && state.boss?.status === 'active') attack(k); };
-    document.addEventListener('keydown', onKey);
-    app.addEventListener('click', (e) => { const nw = $('#news'); if (e.target.closest('#rcx')) closeRecap(); else if (e.target.closest('#shwin')) shareWin(); else if (e.target.closest('#shfight')) shareFight(); else if (e.target.closest('#shstory')) share(`${state.boss.story}\n${SITE}`); else if (e.target.closest('#newsx')) { nw && store.set(nw.dataset.k, '1'); nw?.remove(); } else if (e.target.closest('#news a') && nw) store.set(nw.dataset.k, '1'); });
-    render();
-    const iFlush = setInterval(flush, 3000);
-    let lastPoll = Date.now();
+
+    // clic = une attaque ; bouton maintenu = une attaque par seconde
+    let hold = null; const stopHold = () => { clearInterval(hold); hold = null; document.querySelectorAll('#fight .atk .on').forEach((x) => x.classList.remove('on')); };
+    const ac = new AbortController(); const o = { signal: ac.signal };
+    ['pointerup', 'pointercancel', 'blur'].forEach((ev) => window.addEventListener(ev, stopHold, o));
+    document.querySelectorAll('#fight .atk button').forEach((bt) => {
+      const el = bt.dataset.el;
+      bt.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.button) return; stopHold(); bt.classList.add('on'); attack(el); hold = setInterval(() => attack(el), 1000); }, o);
+      bt.addEventListener('pointerleave', stopHold, o); bt.addEventListener('contextmenu', (e) => e.preventDefault(), o);
+      bt.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); attack(el); } }, o);
+    });
+    document.addEventListener('keydown', (e) => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = { 1: 'feu', 2: 'givre', 3: 'foudre' }[e.key]; if (k) attack(k); if (e.key === 'Escape') $('#volet').hidden = true; }, o);
+    $('#fight').addEventListener('click', (e) => {
+      if (e.target.closest('#coachnext')) { if (coach < COACH.length - 1) coach += 1; else store.set('pm_help_combat', '1'); render(); return; }
+      if (e.target.closest('#cb')) { volet('combat'); return; }
+      const f = e.target.closest('[data-f]')?.dataset.f; const b = BOSS.boss;
+      if (f === 'recit') share(`${b.story}\n${SITE}`);
+      if (f === 'renfort') { const left = Math.max(1, Math.ceil((b.hp / b.hpMax) * 100)); const n = Math.max(1, Math.round(left / 10)); share(`⚔️ Passe-Mondes : ${fmt(mineOf().damage)} dégâts sur ${b.name} !\n${'🟥'.repeat(n)}${'⬛'.repeat(10 - n)} il lui reste ${left} % de vie\nTu viens le finir avec nous ?\n${SITE}`); }
+    }, o);
+    render(); butin();
+    const direct = async () => { try { const s = await api('/api/boss?arena=twitch'); $('#live').hidden = s.boss?.status !== 'active'; } catch { /* */ } }; direct();
+    const iFlush = setInterval(flush, 3000); let lastPoll = Date.now();
     const poll = async () => {
-      if (document.hidden || queue.length || sending) return;
-      if (Date.now() - lastPoll < (state.boss?.status === 'active' || Date.now() - (state.boss?.endedAt || 0) < 180000 ? 14000 : 59000)) return;
-      lastPoll = Date.now();
-      try { const s = await api('/api/boss'); if (queue.length || sending) return; state = s; render(); fetchRecap(); } catch { /* */ }
+      if (document.hidden || queue.length || sending) return; const b = BOSS.boss;
+      if (Date.now() - lastPoll < (b?.status === 'active' || Date.now() - (b?.endedAt || 0) < 180000 ? 14000 : 59000)) return;
+      lastPoll = Date.now(); direct();
+      try { const s = await api('/api/boss'); if (queue.length || sending) return; BOSS = s; render(); fetchRecap(); } catch { /* */ }
     };
-    const iPoll = setInterval(poll, 15000);
-    document.addEventListener('visibilitychange', poll);
-    stopTab = () => { stopHold(); ['pointerup', 'pointercancel', 'blur'].forEach((ev) => window.removeEventListener(ev, stopHold)); clearInterval(iFlush); clearInterval(iPoll); document.removeEventListener('visibilitychange', poll); document.removeEventListener('keydown', onKey); flush(); };
+    const iPoll = setInterval(poll, 15000); document.addEventListener('visibilitychange', poll, o);
+    stopTab = () => { stopHold(); ac.abort(); clearInterval(iFlush); clearInterval(iPoll); clearTimeout(dire.t); $('#volet').hidden = true; $('#loot').hidden = true; if (queue.length) { flush(); } fxHook = null; };
   }
 
-  function toast(t) {
-    const d = document.createElement('div'); d.className = 'msg'; d.textContent = t;
-    Object.assign(d.style, { position: 'fixed', left: '50%', bottom: '80px', transform: 'translateX(-50%)', zIndex: 50 });
-    document.body.appendChild(d); setTimeout(() => d.remove(), 3500);
+  // ---------------- le Passage ----------------
+  let PAS = null; let course = null; // PAS : réglages et progression (serveur) ; course : promesse du numéro de course
+  const PAS0 = { on: false, best: 0, runs: 0, rate: 1, xpMult: 1, tal: { aimant: 0, bourse: 0, relance: 0, depart: 0, bouclier: 0, chance: 0 }, rules: { world: 22, xpPerSec: 0.2, xpPerWorld: 2, xpMax: 30, sparksPerOrbis: [40, 36, 32, 28], orbisMax: 10, sparksPerSec: 14, full: 5, half: 5, halfRate: 0.5, lowRate: 0.1, powers: { aimant: [40, 100, 220], bourse: [60, 140, 280], relance: [60, 150, 300], depart: [120, 260], bouclier: [150], chance: [300] } } };
+  async function loadPas() { try { const r = await api('/api/passage'); PAS = r.on ? { ...PAS0, ...r } : { ...PAS0 }; } catch { PAS = { ...PAS0 }; } if (!PAS.on) PAS.best = Number(store.get('pm_course')) || 0; return PAS; }
+  const pasTxt = () => { const r = PAS.rules; const n = PAS.runs; if (!PAS.on) return 'Course d\'entraînement : les gains ouvrent très bientôt.'; if (n < r.full) return `Encore ${r.full - n} course${r.full - n > 1 ? 's' : ''} à gains pleins aujourd'hui.`; return n < r.full + r.half ? `Gains à ${r.halfRate * 100} % jusqu'à demain.` : `Gains à ${r.lowRate * 100} % jusqu'à demain. Le record compte toujours.`; };
+  const PVS = {
+    aimant: { n: 'Aimant', c: '#ff8a80', e: ['Courte portée', 'Portée × 1,3', 'Portée × 1,7', 'Portée × 2'], s: '<path d="M6 3v9a6 6 0 0 0 12 0V3h-4v9a2 2 0 0 1-4 0V3zM6 7h4M14 7h4"/>' },
+    bourse: { n: 'Bourse', c: '#ffd76a', e: ['1 orbis pour 40 étincelles', '1 orbis pour 36', '1 orbis pour 32', '1 orbis pour 28'], s: '<path d="M8 3h8l-2 4c4 2 6 5 6 9 0 3-2 5-5 5H9c-3 0-5-2-5-5 0-4 2-7 6-9z"/>' },
+    relance: { n: 'Relance', c: '#6fe0d0', e: ['Aucune relance', '1 par course', '2 par course', '3 par course'], s: '<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>' },
+    depart: { n: 'Départ lancé', c: '#ffa45c', e: ['1 pouvoir au départ', '2 pouvoirs au départ', '3 pouvoirs au départ'], s: '<path d="M5 21V4h13l-3 4 3 4H5"/>' },
+    bouclier: { n: 'Bouclier', c: '#8fd4ff', e: ['Sans bouclier', '1 choc encaissé par monde'], s: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9.500C7.500 20 4 17 4 12V6z"/>' },
+    chance: { n: '4e cœur', c: '#ff6b81', e: ['3 cœurs', '4 cœurs'], s: '<path d="M12 20S4 15 4 9a4.200 4.200 0 0 1 8-2 4.200 4.200 0 0 1 8 2c0 6-8 11-8 11z"/>' },
+  };
+  const pico = (k) => `<svg class="ic ${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PVS[k].s}</svg>`;
+  const prix = (k) => PAS.rules.powers[k][PAS.tal[k]]; const peut = (k) => PAS.on && ME && prix(k) !== undefined && (ME.runes || 0) >= prix(k);
+  const achetable = () => { const k = Object.keys(PVS).filter(peut).sort((x, y) => prix(x) - prix(y))[0]; return k ? { k, c: PVS[k].c, svg: pico(k) } : null; };
+  let choisi = null;
+  function pouvoirs(el, retour) {
+    if (!choisi || prix(choisi) === undefined) choisi = achetable()?.k || choisi || 'aimant';
+    const anneau = (k) => { const l = PAS.rules.powers[k]; const n = l.length; const g = n > 1 ? 8 : 0; const p = 100 / n; return `<svg class="an" viewBox="0 0 48 48" aria-hidden="true">${l.map((_, i) => `<circle cx="24" cy="24" r="22.500" pathLength="100" class="${i < PAS.tal[k] ? 'ok' : ''}" stroke-dasharray="${p - g} ${100 - p + g}" stroke-dashoffset="${-(i * p + g / 2)}"/>`).join('')}</svg>`; };
+    const dessine = (achat) => {
+      const k = choisi; const v = PVS[k]; const n = PAS.tal[k]; const c = prix(k); const sou = ME?.runes || 0;
+      el.innerHTML = `${retour ? '<div class="li"><h2 class="cz">Pouvoirs</h2><button type="button" id="ferme" class="bt">Retour</button></div>' : ''}<div class="pvg">${Object.keys(PVS).map((q) => `<button type="button" data-p="${q}" aria-label="${PVS[q].n}${peut(q) ? ', achat possible' : ''}" aria-pressed="${q === k}" class="${PAS.tal[q] ? 'a' : ''}" style="--c:${PVS[q].c}">${anneau(q)}${pico(q)}${peut(q) ? '<u></u>' : ''}</button>`).join('')}</div><div class="pvd" style="--c:${v.c}"><i class="med${achat ? ' eclat' : ''}${n ? '' : ' vide'}">${anneau(k)}${pico(k)}</i><div><h3 class="cz">${v.n}</h3><p>${c === undefined ? `${v.e[n]}, au maximum` : `${v.e[n]}<br><span aria-label="devient">→</span> <b>${v.e[n + 1]}</b>`}</p>${c === undefined ? '' : `<button type="button" class="bt${peut(k) ? ' or' : ''}" ${peut(k) ? `data-t="${k}"` : 'disabled'}>${!PAS.on ? 'Bientôt' : peut(k) ? 'Améliorer' : `Encore ${fmt(Math.max(0, c - sou))}`}<img src="img/passage/orbis.webp" alt="orbis">${peut(k) || !PAS.on ? c : ''}</button>`}</div></div>`;
+      el.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => { choisi = b.dataset.p; dessine(); el.querySelector(`[data-p="${choisi}"]`).focus({ preventScroll: true }); }; });
+      const f = el.querySelector('#ferme'); if (f) f.onclick = retour;
+      const t = el.querySelector('[data-t]'); if (t) t.onclick = async () => { t.disabled = true; try { const r = await api('/api/passage/power', { method: 'POST', body: { key: k } }); PAS = { ...PAS, ...r }; ME.runes = r.runes; paintAcct(); if ($('#forb')) $('#forb').textContent = fmt(r.runes); dessine(k); } catch (e) { toast(e.message); dessine(); } };
+    };
+    dessine();
   }
+  async function finCourse(z, vite) {
+    const id = await course;
+    if (!PAS.on || !id) { const rec = z.dist > PAS.best; if (rec) { PAS.best = z.dist; store.set('pm_course', z.dist); } const k = ME?.xpNext ? ME.xp / ME.xpNext : 0; return { xp: 0, orbis: 0, rec, best: PAS.best, lvl: ME?.level || 1, k0: k, k1: k, rate: PAS.on ? 'Course non comptée : la connexion a manqué au départ.' : pasTxt() }; }
+    let r; const k0 = ME?.xpNext ? ME.xp / ME.xpNext : 1;
+    try { r = await api('/api/passage/end', { method: 'POST', body: { run: id, t: z.t, worlds: z.worlds, sparks: z.sparks, dodged: z.dodged, dist: z.dist }, keepalive: vite }); } catch (e) { if (e.status) { e.lost = 1; loadPas(); } throw e; }
+    course = null; PAS = { ...PAS, ...r }; if (ME) { const t = ME.tier; Object.assign(ME, { level: r.level, xp: r.xpNow, xpNext: r.xpNext, runes: r.runes }); if (r.levels) { await loadMe(); if (ME && ME.tier > t) toast('Nouvelle tenue débloquée !'); } paintAcct(); }
+    return { xp: r.xp, orbis: r.orbis, rec: r.rec, best: r.best, lvl: r.level, k0: r.levels ? 0 : k0, k1: r.xpNext ? r.xpNow / r.xpNext : 1, rate: pasTxt() };
+  }
+  let pasInit = false;
+  async function viewPassage() {
+    await loadPas(); if (!BOSS) await loadBoss().catch(() => {});
+    if (!pasInit) {
+      pasInit = true;
+      window.Passage.init({ canvas: $('#rc'), panel: $('#ro'), alive: () => !$('#run').hidden, rules: PAS.rules, talents: () => PAS.tal, look: () => ({ sexe: ME?.hero || 'garcon', look: ME?.tier || 0, membre: isSup(ME) }), pouvoirs, achetable, xpMult: () => PAS.xpMult || 1,
+        rappel: () => (reste() > 0 ? { txt: `${esc(BOSS.boss.name)} : il te reste ${reste()} attaques`, go: () => { location.hash = '#combat'; } } : null),
+        plein: (v) => document.body.classList.toggle('course', v), pleines: () => Math.max(0, PAS.rules.full - PAS.runs), best: () => PAS.best, rate: pasTxt, buzz: (p) => { try { navigator.vibrate?.(p); } catch { /* */ } },
+        level: (n) => { let l = ME?.level || 1; let q = (ME?.xp || 0) + Math.floor(n * (PAS.on ? PAS.rate ?? 1 : 0)); const need = (x) => DATA.xpTable[x - 1] || Infinity; while (q >= need(l)) { q -= need(l); l++; } return { n: l, k: Math.min(1, q / need(l)) || 0 }; },
+        met: (k) => { const s = (store.get('pm_croises') || '').split(','); if (s.includes(k)) return false; store.set('pm_croises', [...s, k].filter(Boolean).join(',')); return true; },
+        begin: () => { course = !PAS.on ? Promise.resolve(null) : (async () => { try { await ensurePlayer(); return (await api('/api/passage/start', { method: 'POST' })).run; } catch { return null; } })(); },
+        end: (z) => finCourse(z), left: (z) => { finCourse(z, true).then((r) => { if (r.xp || r.orbis) toast(`Course comptée : +${r.xp} XP, +${r.orbis} orbis`); }).catch(() => {}); } });
+      window.addEventListener('pagehide', () => window.Passage.stop());
+    }
+    window.Passage.idle();
+    stopTab = () => { window.Passage.stop(); document.body.classList.remove('course'); };
+  }
+  $('#pause').onclick = () => window.Passage.pause();
+
+  // ---------------- la chaîne ----------------
+  const JOIN = 'https://www.youtube.com/channel/UCVTF0z0W0h6YQKZtaYQKbUw/join';
+  const CADRE = '<svg class="cg" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46.500"/><circle class="d" cx="50" cy="50" r="42.500"/><path class="c" d="M50 14S41.500 9 41.500 4.200A4.300 4.300 0 0 1 50 3a4.300 4.300 0 0 1 8.500 1.200C58.500 9 50 14 50 14z"/><path class="o" d="M12 73l5 1-1 5-5-1zM88 73l-5 1 1 5 5-1z"/></svg>';
+  async function viewChaine() {
+    const [, s] = await Promise.all([loadBoss(), api('/api/stats').catch(() => null)]); const v = BOSS.latestVideo; const b = BOSS.boss; const T = $('#tv');
+    const B = (s?.bosses || []).filter((x) => x.arena === 'site' && x.participants); const nom = (x) => DATA.bosses[x.kind]?.name || x.kind; const n = (k) => `${k} héros`;
+    const li = B.slice(0, 5).map((x) => `<li><img src="${bossImg(x.kind)}" alt=""><span><b>${esc(nom(x))}</b>${x.status === 'active' ? `${n(x.participants)} au combat` : `${n(x.participants)}${x.hours >= 1 ? `, en ${Math.round(x.hours)} h` : ''}`}</span><em class="${x.status === 'dead' ? 'v' : ''}">${x.status === 'dead' ? 'Vaincu' : x.status === 'active' ? 'En cours' : 'Enfui'}</em></li>`).join('');
+    const sup = isSup(ME); const hero = ME?.hero || 'garcon'; const tier = ME?.tier || 0;
+    T.innerHTML = `${v ? `<a class="une" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener"><img src="${vidImg(v.id, 'maxresdefault')}" alt="" data-v="${esc(v.id)}"><span><small>Dernière vidéo</small><b>${esc(v.title)}</b></span></a>` : ''}
+    ${BOSS.note ? `<p class="mot">« ${esc(BOSS.note)} » Mezusky</p>` : ''}
+    ${b ? `<button type="button" class="lie" data-g="fight"><img src="${bossImg(b.kind)}" alt=""><span><b>${b.video && v && vidId(b.video.url) === v.id ? 'Elle a réveillé ' : ''}${esc(b.name)}</b>${b.status !== 'active' ? 'Voir la fin du combat' : reste() ? `Il te reste ${reste()} attaques` : 'Tes attaques sont faites'}</span></button>` : ''}
+    <div class="soc"><a class="yt" href="${esc(CFG.YOUTUBE_URL)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 8.500a3 3 0 0 0-2.300-2.700C17.700 5.300 12 5.300 12 5.300s-5.700 0-7.700.5A3 3 0 0 0 2 8.500a30 30 0 0 0 0 7 3 3 0 0 0 2.300 2.700c2 .5 7.700.5 7.700.5s5.700 0 7.700-.5a3 3 0 0 0 2.300-2.700 30 30 0 0 0 0-7zM10 15V9l5.200 3z"/></svg>YouTube</a><a class="tw" href="${esc(CFG.TWITCH_URL)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.500 2 3 6v13h5v3h3l3-3h4l4-4V2zm15.500 12-2.500 2.500h-4.500l-3 3v-3H6V4h14zM16.500 7.500v5h-2v-5zm-5 0v5h-2v-5z"/></svg>Twitch</a></div>
+    ${s ? `<h3 class="cz">Nos combats</h3><div class="ench"><div><b>${fmt(s.players)}</b><span>héros</span></div><div><b>${fmt(B.filter((x) => x.status === 'dead' && !x.errant).length)}</b><span>grands boss vaincus</span></div><div><b>${fmt(B.reduce((a, x) => a + x.attacks, 0))}</b><span>attaques, tous ensemble</span></div></div><ul class="hist">${li}</ul>` : ''}
+    <div class="liv"><h3 class="cz">En live sur Twitch</h3><p>Pendant un live, un boss surprise peut surgir. Toute la salle l'attaque depuis le tchat, avec le même héros qu'ici.</p><p class="cmd"><span class="feu">!feu</span><span class="givre">!givre</span><span class="foudre">!foudre</span></p></div>
+    <div class="gui"><h3 class="cz">${sup ? 'Merci pour ton soutien' : 'Deviens membre de la chaîne'}</h3><p>${sup ? 'Ton cadre et ton aura sont actifs.' : 'Tu aides Mezusky à continuer les vidéos, les lives et ce jeu. En remerciement, ton héros porte les couleurs de la chaîne.'}</p>
+    <div class="apc"><div class="pt1"><i class="av" style="${avBg(hero, tier)}"></i>${CADRE}<span>Le cadre</span></div><div class="pt2"><img src="${heroImg(hero, tier)}" alt="">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<u style="--i:${i}"></u>`).join('')}<span>L'aura, dans le Passage</span></div></div>
+    <div class="niv2"><div><b>Allié de la Guilde</b><em>3,99 € par mois</em><span>Badges de fidélité, emojis, certaines vidéos en avance, posts Flash et surprises</span></div><div><b>Porte-étendard</b><em>8,99 € par mois</em><span>Tout le niveau Allié, plus des vidéos brutes à chaud de temps en temps</span></div></div>
+    <div class="acts"><a class="bt or" href="${JOIN}" target="_blank" rel="noopener">${sup ? 'Voir les niveaux' : 'Devenir membre'}</a><button type="button" class="bt" data-g="compte">J'ai mon code</button></div>
+    <p class="pt">Payant et facultatif. ${bonusSup() ? '' : 'Uniquement de l\'apparence : aucun avantage en combat, en XP ou en butin. '}Marche aussi pour les abonnés Twitch et les dons.</p></div>`;
+    T.scrollTop = 0; const im = T.querySelector('.une img'); if (im) { const petit = () => { im.onload = im.onerror = null; im.src = vidImg(im.dataset.v, 'hqdefault'); }; im.onerror = petit; im.onload = () => { if (im.naturalWidth < 200) petit(); }; }
+  }
+  $('#tv').addEventListener('click', (e) => { const g = e.target.closest('[data-g]')?.dataset.g; if (g === 'fight') location.hash = '#combat'; if (g === 'compte') { e.stopPropagation(); openAcct(true); const d = $('#supsec'); if (d) { d.open = true; $('#mcode')?.focus(); } } });
+
+  function toast(t) { $('#toast')?.remove(); const d = document.createElement('div'); d.id = 'toast'; d.className = 'j'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3500); }
 
   // ---------------- fiche ----------------
   // Apparence (titres et cadres) : achat et port, sur Ma fiche
@@ -498,6 +583,7 @@
     }
     const m = ME;
     app.innerHTML = sheetHtml(m, true);
+    (PAS ? Promise.resolve() : loadPas()).then(() => { const e = $('#mpv'); if (e) pouvoirs(e, null); });
     let hero = m.hero;
     // Garçon / Fille : l'image change tout de suite et le choix est enregistré aussitôt.
     app.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', async () => {
@@ -518,10 +604,10 @@
       box.innerHTML = `<label class="look-f"><span class="muted">Titre</span><select id="lkt" ${nT ? '' : 'disabled'}>${nT ? opts('title', shop.title) : '<option>Aucun pour l\'instant</option>'}</select></label>
         <label class="look-f"><span class="muted">Cadre</span><select id="lkf" ${nF ? '' : 'disabled'}>${nF ? opts('frame', shop.frame) : '<option>Aucun pour l\'instant</option>'}</select></label>
         <button type="button" class="lnk look-more" id="lkmore">Débloquer d'autres titres et cadres</button>`;
-      const y0 = () => window.scrollY;
+      const y0 = () => $('#vapp').scrollTop;
       const cos = async (body, msg) => {
         const y = y0();
-        try { await api('/api/shop/cosmetic', { method: 'POST', body }); await loadMe(); paintAcct(); if (msg) toast(msg); closeLooks(); await viewSheet(); window.scrollTo(0, y); }
+        try { await api('/api/shop/cosmetic', { method: 'POST', body }); await loadMe(); paintAcct(); if (msg) toast(msg); closeLooks(); await viewSheet(); $('#vapp').scrollTop = y; }
         catch (e) { const t = $('#looksmsg'); if (t) t.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; else toast(e.message); }
       };
       $('#lkt').addEventListener('change', (e) => cos({ slot: 'title', equip: e.target.value || null }));
@@ -558,7 +644,7 @@
     });
     app.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', async () => { try { await api('/api/me/stats', { method: 'POST', body: { [b.dataset.st]: Number(b.dataset.n) } }); show(); } catch (e) { toast(e.message); } }));
     $('#copyrc')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(token); toast('Code de récupération copié : garde-le en lieu sûr, il donne accès à ton héros.'); } catch { openAcct(true); } });
-    $('#savenow')?.addEventListener('click', (e) => { e.stopPropagation(); window.scrollTo(0, 0); openAcct(true); });
+    $('#savenow')?.addEventListener('click', (e) => { e.stopPropagation(); openAcct(true); });
   }
 
   // Une fiche, la sienne (own : modifiable) ou celle d'un autre héros (lecture seule, avec ses exploits)
@@ -595,8 +681,8 @@
     const left = `
       <div style="display:flex;flex-direction:column;gap:12px">
         <div class="hero-frame${FRAME_IMG[m.frame] ? ` fc fc-${FRAME_IMG[m.frame]}` : ''}"><img src="${heroImg(m.hero, m.tier)}" alt="${esc(m.pseudo)}, palier ${esc(m.tierName)}"></div>
-        <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div>${m.title ? `<div class="cos-title">« ${esc(m.title)} »</div>` : ''}${title}${m.supporterUntil ? `<div style="margin:4px 0 6px">${own ? `<span class="sup-pill" title="${m.support && m.support.twitch ? 'Abonné Twitch : actif tant que tu es abonné' : `Jusqu'au ${dShort(m.supporterUntil)}`}">♥ Soutien · +25 % d'XP</span>` : '<span class="sup-pill">♥ Soutien</span>'}</div>` : ''}<div class="soft" id="tn">Niveau ${m.level} · ${esc(m.tierName)}</div>
-          ${own ? `<div class="fiche-orb"><span class="orbis" aria-hidden="true"></span><b>${fmt(m.runes || 0)}</b> orbis <span class="muted">·</span> <a href="#butin">Comptoir</a> <span class="muted">·</span> <a href="#" id="orblooks">titres et cadres</a></div>` : ''}
+        <div style="text-align:center"><div class="serif" style="font-size:26px">${esc(m.pseudo)}</div>${m.title ? `<div class="cos-title">« ${esc(m.title)} »</div>` : ''}${title}${m.supporterUntil ? `<div style="margin:4px 0 6px">${own ? `<span class="sup-pill" title="${m.support && m.support.twitch ? 'Abonné Twitch : actif tant que tu es abonné' : `Jusqu'au ${dShort(m.supporterUntil)}`}">${supTxt()}</span>` : '<span class="sup-pill">♥ Soutien</span>'}</div>` : ''}<div class="soft" id="tn">Niveau ${m.level} · ${esc(m.tierName)}</div>
+          ${own ? `<div class="fiche-orb"><span class="orbis" aria-hidden="true"></span><b id="forb">${fmt(m.runes || 0)}</b> orbis <span class="muted">·</span> <a href="#butin">Comptoir</a> <span class="muted">·</span> <a href="#" id="orblooks">titres et cadres</a></div>` : ''}
           <div style="margin-top:6px;font-size:13px"><span class="muted">Puissance</span> <b style="color:var(--L);font-size:16px">${fmt(m.power)}</b>${!own && m.rank ? ` <span class="muted">· ${m.rank}<sup>${m.rank === 1 ? 'er' : 'e'}</sup> du classement</span>` : ''}</div></div>
         <div><div class="bar xp"><div style="width:${m.xpNext ? (m.xp / m.xpNext) * 100 : 100}%"></div></div>
           <div class="row" style="font-size:12px;margin-top:6px"><span class="muted">${m.xpNext ? `${fmt(m.xp)} / ${fmt(m.xpNext)} XP` : 'Niveau maximum'}</span><span class="muted">${next ? `${next[m.hero]} au niveau ${next.min}` : 'Palier maximum'}</span></div>
@@ -610,7 +696,7 @@
           <small class="muted" style="font-size:12px;line-height:1.4;display:block;margin-top:6px">Choisis bien : une fois validé, ton pseudo est verrouillé 30 jours. 3 à 20 caractères, sans insulte ni pub.</small></div>`}
           <div id="looks" class="looks"></div>
           <a class="muted" style="font-size:12px" href="#heros/${encodeURIComponent(m.id)}">Voir ma fiche comme les autres la voient</a>
-        </div>` : '<a class="btn small" href="#classement" style="text-align:center;text-decoration:none">← Retour au classement</a>'}
+        </div>` : '<a class="btn small" href="#classement" style="text-align:center;text-decoration:none">Retour au classement</a>'}
       </div>`;
     const exploits = own ? '' : `<div class="card acc" style="--acc:var(--feu);padding:16px 18px"><div class="label">Exploits</div>
         <div class="feats">${[['Boss vaincus', fmt(m.bossesDone)], ['Combats', fmt(m.fights)], ['Attaques', fmt(m.attacks)], ['Dégâts totaux', fmt(m.totalDamage)], ['Meilleur combat', fmt(m.bestDamage)], ['Passe-Monde depuis', new Date(m.since).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })]].map(([n, v]) => `<div><span class="muted">${n}</span><b>${v}</b></div>`).join('')}</div></div>`;
@@ -627,6 +713,7 @@
             <div class="steps">${t.p.map(([lv, name, txt], i) => `<div class="pst ${v >= lv ? 'on' : 'off'}"><img src="img/medaille-${t.img}-${lv}.webp" alt="" loading="lazy"><div class="pt"><b>${name}<span>${lv}</span></b><small>${txt}</small></div></div>`).join('')}</div></div>`; }).join('')}</div>
           <div class="tfoot"><span class="muted">200 points au niveau 200 : deux voies à 100, ou une à 100 et deux à 50.</span>
           ${own && (m.stats.force + m.stats.precision + m.stats.fortune) ? `<span class="respec"><button type="button" class="lnk" id="respec">Redistribuer mes points</button><span class="muted">${m.respecCost ? `${m.respecCost} orbis` : 'gratuit'}</span></span>` : ''}</div></div>
+        ${own ? `<div class="card acc" style="--acc:#6cbcff;padding:16px 18px"><div class="row"><div class="label">Pouvoirs du Passage</div><a href="#passage" class="muted" style="font-size:13px">Courir</a></div><div class="j" style="margin-top:14px"><div class="pv ici" id="mpv"></div></div></div>` : ''}
         <div class="card acc" style="--acc:var(--M);padding:16px 18px"><div class="row"><div class="label">Éclats d'Infini ${hint("6 pierres mythiques, chacune avec un pouvoir unique. Elles tombent très rarement sur un boss vaincu, et une est garantie au bout de 300 boss sans en avoir eu. Les 6 réunies forment le Cœur des Mondes.")}</div><div class="muted" style="font-size:12px">${m.eclats.length} / 6${m.eclats.length === 6 ? ' · Cœur des Mondes réuni' : ''}</div></div>
           ${m.eclats.length === 6 ? `<div style="text-align:center;margin-top:10px"><img src="img/objets/coeur_des_mondes.webp" alt="Le Cœur des Mondes" style="width:170px;height:170px;object-fit:contain"><div class="serif" style="font-size:16px">Le Cœur des Mondes</div></div>` : ''}
           <div class="gauntlet" style="margin-top:12px">${Object.entries(DATA.eclats).map(([k, e]) => { const on = m.eclats.includes(k); return `<div class="gem ${on ? '' : 'off'}" ${tipA(eclatTip(k, on))}><img src="${itemImg(k)}" alt=""><span style="color:${on ? e.color : 'var(--muted)'};font-weight:700">${on ? esc(e.name) : '???'}</span></div>`; }).join('')}</div></div>
@@ -670,12 +757,21 @@
     app.innerHTML = sheetHtml(hero, false);
   }
 
+  const sousMenu = (t) => `<div class="sous"><a href="#carnet" class="${t === 'carnet' ? 'on' : ''}">Créatures</a><a href="#butin" class="${t === 'butin' ? 'on' : ''}">Objets et Comptoir</a></div>`;
   // ---------------- carnet de chasse ----------------
+  // Les 6 errants : une page à compléter, sans délai
+  function errantsHtml(log, mine) {
+    const E = Object.entries(DATA.bosses).filter(([, b]) => b.errant); if (!E.length) return '';
+    const n = E.filter(([k]) => mine[k]?.wins).length;
+    return `<div class="row" style="margin:30px 0 4px;align-items:baseline"><h2 style="margin:0;color:var(--L)">Les errants</h2><b>${n} / ${E.length}</b></div>
+      <p class="soft" style="margin:0 0 16px">De petites créatures perdues entre deux mondes, qui passent entre deux vidéos. Bats-les toutes au moins une fois pour débloquer le titre « ${ME?.hero === 'fille' ? 'Amie' : 'Ami'} des Errants ». Prends ton temps : elles reviennent toujours.</p>
+      <div class="errs">${E.map(([k, b]) => { const w = mine[k]?.wins || 0; const seen = log[k]?.seen; return `<div class="card err ${w ? 'ok' : ''}"><div class="pic"><img src="${bossImg(k)}" alt="${seen ? esc(b.name) : 'Errant inconnu'}" loading="lazy"></div><b class="serif">${seen ? esc(b.name) : '???'}</b><span class="muted">${w ? `Vaincu ${w} fois` : seen ? 'À vaincre' : 'Jamais croisé'}</span>${w ? `<span class="soft">« ${esc(b.tagline)} »</span>` : ''}</div>`; }).join('')}</div>`;
+  }
   async function viewLog() {
     const { log, mine = {} } = await api('/api/hunt-log');
-    app.innerHTML = `<div class="label" style="color:#e05a6d">Saison 1 · Les Monstres débarquent</div><h1 style="margin:6px 0 4px;color:var(--givre)">Carnet de chasse</h1>
+    app.innerHTML = `${sousMenu('carnet')}<div class="label" style="color:#e05a6d">Saison 1 · Les Monstres débarquent</div><h1 style="margin:6px 0 4px;color:var(--givre)">Carnet de chasse</h1>
       <p class="soft" style="margin:0 0 18px">Les faiblesses restent cachées jusqu'à ce que quelqu'un les découvre en combat. Son nom reste dans le carnet.</p>
-      <div class="cards3">${Object.entries(DATA.bosses).map(([k, b]) => {
+      <div class="cards3">${Object.entries(DATA.bosses).filter(([, b]) => !b.errant).map(([k, b]) => {
         const l = log[k] || { seen: 0, beaten: 0, found: {} };
         const weak = b.phases.map((ph, i) => {
           if (ph.weak === 'rotate') return '<span class="chip unk">Change toutes les 10 min</span>';
@@ -687,7 +783,7 @@
           <div class="row"><span class="serif" style="font-size:20px">${esc(b.name)}</span>${b.final ? '<span class="chip" style="background:#c8283f;color:#fff">Boss final</span>' : ''}</div>
           <div class="muted">${esc(b.title)}</div><div style="font-style:italic;color:var(--L)">« ${esc(b.tagline)} »</div>${b.desc ? `<div class="soft">${esc(b.desc)}</div>` : ''}
           <div>Faiblesse : ${weak}</div><div class="muted">${l.seen ? `Apparu ${l.seen} fois · vaincu ${l.beaten} fois` : 'Jamais vu pour l\'instant'}</div>${ME ? `<div style="color:var(--givre)">${mine[k] ? `Toi : ${mine[k].fights} combat${mine[k].fights > 1 ? 's' : ''} · ${mine[k].wins} victoire${mine[k].wins > 1 ? 's' : ''} · meilleur ${fmt(mine[k].best)} dégâts` : 'Toi : jamais affronté'}</div>` : ''}</div></div>`;
-      }).join('')}</div>`;
+      }).join('')}</div>${errantsHtml(log, mine)}`;
   }
 
   // ---------------- butin ----------------
@@ -708,7 +804,7 @@
     const byBoss = {};
     for (const [k, it] of Object.entries(DATA.items)) (byBoss[it.boss] = byBoss[it.boss] || []).push([k, it]);
     const order = { C: 0, R: 1, E: 2, L: 3 };
-    app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--L)">Le butin</h1><p class="soft" style="margin:0 0 14px">Ce que tu peux gagner sur les boss, et ce que tu peux t'offrir avec tes orbis.</p>
+    app.innerHTML = `${sousMenu('butin')}<h1 style="margin:0 0 4px;color:var(--L)">Le butin</h1><p class="soft" style="margin:0 0 14px">Ce que tu peux gagner sur les boss, et ce que tu peux t'offrir avec tes orbis.</p>
       ${shop ? `<div class="card shop-bar"><span class="merchant" role="img" aria-label="Le marchand du Comptoir, un raton laveur encapuchonné qui montre une pièce Orbis"></span><div class="shop-txt"><div class="shop-h"><span class="serif">Le Comptoir des Mondes ${hint("Tu gagnes des orbis à chaque boss (plus si tu tapes fort) et avec tes objets en double. Ils servent à acheter des objets ici, des titres et des cadres sur ta fiche, ou à redistribuer tes talents.")}</span><span class="shop-n"><b>${fmt(shop.runes)}</b> orbis</span></div><span class="muted">Les Orbis, la seule monnaie qui passe d'un monde à l'autre. Tu en gagnes à chaque boss (davantage si tu tapes fort, et avec certains talents) et quand un objet tombe en double. Ils achètent les communs, rares et épiques des boss que tu as déjà combattus ; les objets signature et les Éclats restent du butin. Les titres et cadres t'attendent sur <a href="#fiche">ta fiche</a>.</span></div></div><div id="shopmsg"></div>` : ''}
       <div class="loot-sec"><h2 style="color:var(--text)">Objets des boss</h2><p class="muted">Par boss : 3 communs, 2 rares, 1 épique et son objet signature, garanti à ta 30ᵉ participation contre lui (dès 10 attaques, victoire ou non).</p></div>
       ${Object.entries(byBoss).map(([bk, list]) => `<div class="loot-row"><div class="lname serif" style="display:flex;flex-direction:column;justify-content:center;font-size:16px">${esc(DATA.bosses[bk].name)}${shop && !fought.has(bk) && !DATA.bosses[bk].special ? '<small class="muted" style="font-family:var(--sans,inherit);font-size:11px;margin-top:4px">Combats-le pour débloquer ses objets au Comptoir</small>' : ''}</div>${list.sort((a, b) => order[a[1].rarity] - order[b[1].rarity]).map(([k, it]) => `<div class="it" style="border-top-color:var(--${it.rarity})" ${tipA(itemTip(k))}><img class="ico" src="${itemImg(k)}" alt="" loading="lazy"><b style="color:var(--${it.rarity})">${esc(it.name)}</b><span class="muted">${DATA.slotNames[it.slot]}</span>${price(k, it)}</div>`).join('')}</div>`).join('')}
@@ -728,7 +824,7 @@
   async function viewTop() {
     const { players } = await api('/api/leaderboard');
     const meId = ME?.id;
-    app.innerHTML = `<h1 style="margin:0 0 4px;color:var(--feu)">Classement des héros</h1><p class="soft" style="margin:0 0 14px">Clique sur un héros pour voir sa fiche : équipement, collection, Éclats et exploits.</p>
+    app.innerHTML = `<a class="retour" href="#combat">Retour au combat</a><h1 style="margin:0 0 4px;color:var(--feu)">Classement des héros</h1><p class="soft" style="margin:0 0 14px">Clique sur un héros pour voir sa fiche : équipement, collection, Éclats et exploits.</p>
       <div class="card lb">${players.length ? `<div class="lb-row lb-head muted"><span>#</span><span></span><span>Héros</span><span>Niveau</span><span>Puissance</span><span class="lb-b">Boss</span></div>` + players.map((p, i) => `<a class="lb-row ${p.id === meId ? 'me' : ''}" href="#heros/${encodeURIComponent(p.id)}">
         <span class="lb-n" style="${i < 3 ? `color:${['var(--L)', '#c9ced6', '#c98a55'][i]}` : ''}">${i + 1}</span>
         <span class="av t${p.tier}${frameCls(p.frame)}" style="${frameRing(p.frame)}"><i style="background-image:url(${heroImg(p.hero, p.tier)})"></i></span>
