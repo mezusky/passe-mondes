@@ -322,7 +322,7 @@
   function loadFx(cb) {
     if (window.PMFX) { queueMicrotask(cb); return; }
     if (fxAsked || matchMedia('(prefers-reduced-motion: reduce)').matches) return; fxAsked = true;
-    const go = () => { const x = document.createElement('script'); x.src = 'fx.js?v=3'; x.async = true; x.onload = () => fxHook && fxHook(); document.head.appendChild(x); };
+    const go = () => { const x = document.createElement('script'); x.src = 'fx.js?v=4'; x.async = true; x.onload = () => fxHook && fxHook(); document.head.appendChild(x); };
     go(); // chargé tout de suite : les sorts sont prêts dès le premier clic
   }
   const DESK = matchMedia('(min-width: 1100px)'); // ordinateur : colonne « Ce combat » toujours visible, tirs depuis les boutons
