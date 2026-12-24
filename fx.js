@@ -72,7 +72,8 @@ vec3 k=uC*(ring*1.1+body*(s*.55+s2*.3))+vec3(1.)*pow(ring,6.)*.55;gl_FragColor=v
   function init() {
     if (gl || dead) return !!gl;
     cv = document.createElement('canvas'); cv.className = 'fx'; cv.setAttribute('aria-hidden', 'true');
-    gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: !window.PMFX_FORCE });
+    const opt = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power' };
+    gl = cv.getContext('webgl', { ...opt, failIfMajorPerformanceCaveat: !window.PMFX_FORCE }) || cv.getContext('webgl', opt); // certains téléphones refusent la version exigeante : on prend la normale
     if (!gl) { dead = true; return false; }
     try { build(); } catch (e) { console.warn('Animations coupées :', e.message); dead = true; gl = null; return false; }
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); off(); dead = true; });
@@ -246,7 +247,7 @@ vec3 k=uC*(ring*1.1+body*(s*.55+s2*.3))+vec3(1.)*pow(ring,6.)*.55;gl_FragColor=v
     raf = 0; if (!stage || !stage.isConnected || document.hidden || !visible) return;
     const dt = last ? (now - last) / 1000 : .016;
     if (!busy()) { if (st.gray) { step(.001); draw(); return; } if (!last) last = now; else if (dt < .03) { raf = requestAnimationFrame(tick); return; } } // au repos : 30 images par seconde ; boss vaincu : image fixe
-    else if (last && !window.PMFX_FORCE) { slow = slow * .92 + dt * .08; if (slow > .034 && idleSkip++ > 40) { idleSkip = 0; slow = .016; if (quality > .5) { quality = quality > .8 ? .7 : .5; measure(); } else { dead = true; off(); return; } } } // l'appareil rame : on allège, puis on coupe
+    else if (last && !window.PMFX_FORCE) { slow = slow * .92 + Math.min(dt, .1) * .08; if (slow > .045 && idleSkip++ > 40) { idleSkip = 0; slow = .016; if (quality > .5) { quality = quality > .8 ? .7 : .5; measure(); } } } // l'appareil rame : on allège (jamais coupé : avant, un téléphone lent ou en économie d'énergie perdait les animations jusqu'au rechargement)
     last = now; step(Math.min(dt, .05)); draw(); raf = requestAnimationFrame(tick);
   }
   document.addEventListener('visibilitychange', start);
