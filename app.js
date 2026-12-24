@@ -771,7 +771,7 @@
     const { log, mine = {} } = await api('/api/hunt-log');
     app.innerHTML = `${sousMenu('carnet')}<div class="label" style="color:#e05a6d">Saison 1 · Les Monstres débarquent</div><h1 style="margin:6px 0 4px;color:var(--givre)">Carnet de chasse</h1>
       <p class="soft" style="margin:0 0 18px">Les faiblesses restent cachées jusqu'à ce que quelqu'un les découvre en combat. Son nom reste dans le carnet.</p>
-      <div class="cards3">${Object.entries(DATA.bosses).filter(([, b]) => !b.errant).map(([k, b]) => {
+      <div class="cards3">${Object.entries(DATA.bosses).filter(([k, b]) => !b.errant && log[k]?.seen).map(([k, b]) => {
         const l = log[k] || { seen: 0, beaten: 0, found: {} };
         const weak = b.phases.map((ph, i) => {
           if (ph.weak === 'rotate') return '<span class="chip unk">Change toutes les 10 min</span>';
@@ -783,7 +783,7 @@
           <div class="row"><span class="serif" style="font-size:20px">${esc(b.name)}</span>${b.final ? '<span class="chip" style="background:#c8283f;color:#fff">Boss final</span>' : ''}</div>
           <div class="muted">${esc(b.title)}</div><div style="font-style:italic;color:var(--L)">« ${esc(b.tagline)} »</div>${b.desc ? `<div class="soft">${esc(b.desc)}</div>` : ''}
           <div>Faiblesse : ${weak}</div><div class="muted">${l.seen ? `Apparu ${l.seen} fois · vaincu ${l.beaten} fois` : 'Jamais vu pour l\'instant'}</div>${ME ? `<div style="color:var(--givre)">${mine[k] ? `Toi : ${mine[k].fights} combat${mine[k].fights > 1 ? 's' : ''} · ${mine[k].wins} victoire${mine[k].wins > 1 ? 's' : ''} · meilleur ${fmt(mine[k].best)} dégâts` : 'Toi : jamais affronté'}</div>` : ''}</div></div>`;
-      }).join('')}</div>${errantsHtml(log, mine)}`;
+      }).join('')}${(() => { const h = Object.entries(DATA.bosses).filter(([k, b]) => !b.errant && !log[k]?.seen).length; return h ? `<div class="card bcard"><div class="pic" style="display:flex;align-items:center;justify-content:center"><span class="serif" style="font-size:64px;color:var(--muted)">???</span></div><div class="txt"><span class="serif" style="font-size:20px">${h > 1 ? `${h} créatures inconnues` : 'Une créature inconnue'}</span><div class="soft">Personne ne les a encore croisées. Elles finiront bien par se montrer.</div></div></div>` : ''; })()}</div>${errantsHtml(log, mine)}`;
   }
 
   // ---------------- butin ----------------
