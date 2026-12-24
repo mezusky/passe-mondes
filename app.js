@@ -304,9 +304,11 @@
   function loadFx(cb) {
     if (window.PMFX) { queueMicrotask(cb); return; }
     if (fxAsked || matchMedia('(prefers-reduced-motion: reduce)').matches) return; fxAsked = true;
-    const go = () => { const x = document.createElement('script'); x.src = 'fx.js?v=1'; x.async = true; x.onload = () => fxHook && fxHook(); document.head.appendChild(x); };
+    const go = () => { const x = document.createElement('script'); x.src = 'fx.js?v=2'; x.async = true; x.onload = () => fxHook && fxHook(); document.head.appendChild(x); };
     if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
   }
+  const DESK = matchMedia('(min-width: 1100px)'); // ordinateur : colonne « Ce combat » toujours visible, tirs depuis les boutons
+  const orig = (el) => { if (!matchMedia('(min-width: 900px)').matches) return null; const r = document.querySelector(`.atk [data-el="${el}"]`)?.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; };
   let fxHook = null; let prevB = null; let mort = 0; // mort : l'animation de fin joue, le butin attend
   const know = {}; let knowId = 0; let coach = 0; let coachOn = false;
   const setText = (s, t) => { const e = $(s); if (e.textContent !== t) e.textContent = t; };
@@ -348,7 +350,7 @@
       return `Un élément fait très mal. Trouve-le${rot}${soin}.`;
     };
     const render = () => {
-      if ($('#fight').hidden) return; const b = BOSS.boss; const cap = DATA.rules.attackCap; puce();
+      if ($('#fight').hidden) return; const b = BOSS.boss; const cap = DATA.rules.attackCap; puce(); if (!b && $('#side')) $('#side').hidden = true;
       $('#live').href = CFG.TWITCH_URL || '#';
       if (!b) { setText('#nm', 'Tout est calme'); setText('#ti', 'Aucun boss pour l\'instant'); setText('#tg', ''); $('#stage').hidden = true; ['.hp', '.nums', '#rt', '#sig'].forEach((s) => { $('#fight ' + s).hidden = true; }); $('#fight').classList.add('fini'); $('#coach').hidden = true; $('#fait').hidden = false; setHtml('#fait', `<p>${nextBoss()}</p><div class="acts"><a class="bt or" href="#passage">Courir</a></div>`); video(BOSS.latestVideo && { ...BOSS.latestVideo, url: `https://www.youtube.com/watch?v=${BOSS.latestVideo.id}` }, 'Dernière vidéo'); return; }
       const alive = b.status === 'active'; const mine = mineOf(); const n = faites(); const fini = alive && n >= cap; const p = Math.max(0, b.hp / b.hpMax);
@@ -365,12 +367,21 @@
       if (!b.video && b.errant) setHtml('#lien', '<p><b>Le prochain grand boss arrivera avec la prochaine vidéo.</b></p>');
       const ban = b.diving ? 'Il a plongé, il remonte dans un instant' : b.rage && alive ? 'Rage : les coups comptent double' : ''; $('#ban').hidden = !ban; setText('#ban', ban);
       setHtml('#hint', alive ? conseil(b) : '');
+      const sd = $('#side'); if (sd) { sd.hidden = !DESK.matches; if (DESK.matches) setHtml('#side', cote(b)); }
       $('#fight').classList.toggle('fini', fini || !alive); $('#fait').hidden = !(fini || !alive);
       if (fini) { const need = ME?.xpNext ? Math.max(0, ME.xpNext - ME.xp) : 0; setHtml('#fait', `<h2 class="cz">Tes ${cap} attaques sont faites</h2><p>${fmt(mine.damage)} dégâts. S'il tombe dans les ${duree(b.endsAt)} qui restent, tu reçois ton XP et ton butin, même absent.${need ? ` Encore ${fmt(need)} XP avant le niveau ${ME.level + 1}.` : ''}</p><div class="acts"><a class="bt or" href="#passage">Courir</a><button type="button" class="bt" data-f="renfort">Appeler du renfort</button></div>`); }
       if (!alive) setHtml('#fait', `<h2 class="cz">${b.status === 'dead' ? 'Il est tombé' : b.errant ? 'L\'errant est reparti' : 'Il s\'est enfui'}</h2>${b.story ? `<p class="recit">${esc(b.story)}</p>` : `<p>${b.status === 'dead' ? 'L\'XP et le butin arrivent sur ta fiche.' : b.errant ? 'Tu gardes l\'XP de participation.' : 'Tu gardes ton XP, et il reviendra blessé.'}</p>`}<p>${nextBoss()}</p><div class="acts"><a class="bt or" href="#passage">Courir</a>${b.story ? '<button type="button" class="bt" data-f="recit">Partager</button>' : ''}</div>`);
       if (mine.attacks && !coachOn) store.set('pm_help_combat', '1'); coachOn = alive && !fini && !store.get('pm_help_combat');
       $('#coach').hidden = !coachOn; if (coachOn) setHtml('#coach', `<span>${COACH[coach]}</span><button type="button" id="coachnext">${coach < COACH.length - 1 ? 'Suivant' : 'Compris'}</button>`);
       fx();
+    };
+    // Colonne de droite sur ordinateur : ce combat, ton héros, classement et aide
+    const cote = (b) => {
+      const l = (b.top || []).slice(0, 6); const pct = Math.min(99, Math.round((1 - Math.max(0, b.hp) / b.hpMax) * 100));
+      const combat = `<section><h3>Ce combat</h3><p class="ens">${b.status === 'dead' ? 'Vous l\'avez vaincu, ensemble.' : b.status === 'active' ? `Ensemble, vous lui avez retiré <b>${pct} %</b> de sa vie.` : 'Il s\'est enfui.'}</p>${l.length ? `<ol class="rg">${l.map((q, i) => `<li class="${ME && q.pseudo === ME.pseudo ? 'moi' : ''}"><i>${i + 1}</i><b>${esc(q.pseudo)}</b><span>${fmt(q.damage)}</span></li>`).join('')}</ol>` : '<p class="tx">Qui osera porter la première attaque ?</p>'}${b.participants > l.length ? `<p class="tx">et ${b.participants - l.length} autre${b.participants - l.length > 1 ? 's' : ''}</p>` : ''}${b.finder ? `<p class="tx"><b>${esc(b.finder)}</b> a trouvé une faiblesse.</p>` : ''}${b.status === 'active' && b.log?.length ? `<p class="tx">Derniers renforts : ${b.log.slice(0, 3).map((q) => `<b>${esc(q.pseudo)}</b>${q.at ? ` ${ago(q.at)}` : ''}`).join(', ')}.</p>` : ''}</section>`;
+      const xpP = ME?.xpNext ? Math.min(100, Math.round((ME.xp / ME.xpNext) * 100)) : 0;
+      const heros = ME ? `<section><h3>Ton héros</h3><a class="moi-l" href="#fiche"><b>${esc(ME.pseudo)}</b><span>Niveau ${ME.level}${ME.tierName ? ` · ${esc(ME.tierName)}` : ''}</span></a><div class="xpb" title="${fmt(ME.xp)} / ${fmt(ME.xpNext)} XP"><i style="width:${xpP}%"></i></div><p class="tx">${fmt(Math.max(0, (ME.xpNext || 0) - ME.xp))} XP avant le niveau ${ME.level + 1} · <span class="or">${fmt(ME.runes || 0)} orbis</span></p></section>` : '<section><h3>Ton héros</h3><p class="tx">Ta première attaque crée ton héros. Pas besoin de compte.</p></section>';
+      return combat + heros + '<section class="lk"><button type="button" data-o="general">Classement général</button><button type="button" data-o="infos">Comment ça marche</button></section>';
     };
     const video = (v, t) => { const id = v && (v.id || vidId(v.url)); setHtml('#lien', id ? `<a href="${esc(v.url)}" target="_blank" rel="noopener"><img src="${vidImg(id)}" alt=""><span><small>${t}</small>${esc(v.title)}</span></a>` : ''); };
     const dire = (t, ms = 2600) => { note = t; render(); clearTimeout(dire.t); dire.t = setTimeout(() => { note = ''; render(); }, ms); };
@@ -381,7 +392,7 @@
       const b = BOSS?.boss; const t = Date.now();
       if (!b || b.status !== 'active' || !$('#loot').hidden || t - lastClick < 1000) return; // une attaque par seconde
       if (faites() >= DATA.rules.attackCap) { stopHold(); return; }
-      lastClick = t; const k = known(el); window.PMFX?.attack(el, k || 'normal'); buzz(12);
+      lastClick = t; const k = known(el); window.PMFX?.attack(el, k || 'normal', orig(el)); buzz(12);
       if (!window.PMFX) { const s = $('#stage'); s.classList.remove('hit'); void s.offsetWidth; s.classList.add('hit'); }
       queue.push(el); ATT = queue.length + envoi; render(); if (!k) setTimeout(flush, 260); // élément pas encore essayé : on montre vite son effet
       if (!ME) { try { await ensurePlayer(); } catch (e) { queue = []; ATT = envoi; dire(`<span class="err1">${esc(e.message)}</span>`, 5000); } }
@@ -394,7 +405,7 @@
         const r = await api('/api/attack', { method: 'POST', body: { attacks: list, bossId: BOSS.boss?.id } });
         envoi = 0; ATT = queue.length; if (r.late) { sending = false; dire(`Éclat du Temps : participation tardive, +${r.xp} XP.`, 5000); return; }
         BOSS = { ...BOSS, boss: r.boss, mine: r.mine }; const L = r.results || [];
-        for (const x of L) if (!x.dive) { const was = know[x.el]; know[x.el] = x.heal !== undefined ? 'heal' : x.weak ? 'weak' : 'normal'; if (!was && know[x.el] !== 'normal' && r.boss.status === 'active') window.PMFX?.attack(x.el, know[x.el]); if (!was && know[x.el] === 'heal') setTimeout(() => dire('Aïe. Celui-là le soigne.')); }
+        for (const x of L) if (!x.dive) { const was = know[x.el]; know[x.el] = x.heal !== undefined ? 'heal' : x.weak ? 'weak' : 'normal'; if (!was && know[x.el] !== 'normal' && r.boss.status === 'active') window.PMFX?.attack(x.el, know[x.el], orig(x.el)); if (!was && know[x.el] === 'heal') setTimeout(() => dire('Aïe. Celui-là le soigne.')); }
         L.forEach((x, i) => setTimeout(() => { if (x.dive) num('plouf', ''); else if (x.heal !== undefined) num(`+${fmt(x.heal)} PV`, 'soin'); else { num((x.crit ? 'CRIT ' : '') + fmt(x.dmg), x.crit || x.weak ? 'big' : '', x.crit || x.weak ? '' : x.el); if (x.crit) buzz([20, 30, 40]); } }, i * 120));
         if (r.reward) lastReward = { ...r.reward, bossId: r.boss.id, kind: r.boss.kind, arena: 'site', outcome: r.outcome, at: Date.now(), damage: r.mine?.damage || 0, attacks: r.mine?.attacks || 0 };
         render(); if (r.outcome) fetchRecap();
@@ -435,6 +446,7 @@
     $('#fight').addEventListener('click', (e) => {
       if (e.target.closest('#coachnext')) { if (coach < COACH.length - 1) coach += 1; else store.set('pm_help_combat', '1'); render(); return; }
       if (e.target.closest('#cb')) { volet('combat'); return; }
+      const so = e.target.closest('#side [data-o]'); if (so) { volet(so.dataset.o); return; }
       const f = e.target.closest('[data-f]')?.dataset.f; const b = BOSS.boss;
       if (f === 'recit') share(`${b.story}\n${SITE}`);
       if (f === 'renfort') { const left = Math.max(1, Math.ceil((b.hp / b.hpMax) * 100)); const n = Math.max(1, Math.round(left / 10)); share(`⚔️ Passe-Mondes : ${fmt(mineOf().damage)} dégâts sur ${b.name} !\n${'🟥'.repeat(n)}${'⬛'.repeat(10 - n)} il lui reste ${left} % de vie\nTu viens le finir avec nous ?\n${SITE}`); }
