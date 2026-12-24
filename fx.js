@@ -156,14 +156,16 @@ vec3 k=uC*(ring*1.1+body*(s*.55+s2*.3))+vec3(1.)*pow(ring,6.)*.55;gl_FragColor=v
   function shake(pw) { if (!stage) return; const a = Math.round(5 * pw); try { stage.animate([{ transform: 'none' }, { transform: `translate(${-a}px,${a * .5}px)` }, { transform: `translate(${a}px,${-a * .4}px)` }, { transform: `translate(${-a * .5}px,0)` }, { transform: 'none' }], { duration: 190 + 60 * pw }); } catch { /* */ } }
 
   // Une attaque : el = feu / givre / foudre ; res = normal, weak, heal, crit
-  function attack(el, res = 'normal') {
+  function attack(el, res = 'normal', org = null) {
     if (!stage || !texReady || st.mode === 'die' || st.mode === 'flee') return; start();
+    // org : centre du bouton cliqué (coordonnées de l'écran). Sur ordinateur, les boutons sont à gauche du boss : le tir part de leur côté.
+    let ox = null; let oy = null; if (org) { const r = stage.getBoundingClientRect(); ox = Math.max(-20, Math.min(W + 20, org[0] - r.left)); oy = Math.max(H * .15, Math.min(H + 20, org[1] - r.top)); }
     const u = R(.36, .64); const v = R(.32, .62); const [x, y] = px(u, v); const pw = res === 'crit' ? 1.8 : res === 'weak' ? 1.5 : 1;
     if (res === 'heal') return heal(u, v, el);
     if (el === 'foudre') {
       const sx = x + R(-90, 90); bolt(sx, -10, x, y, 9 * pw, .17); at(.07, () => bolt(sx + R(-40, 40), -10, x, y, 7 * pw, .16)); impact(el, u, v, pw); 
     } else {
-      const side = el === 'feu' ? -.1 : 1.1; const sx = W * (el === 'feu' ? R(.05, .3) : R(.7, .95)); const sy = H + 20; const n = el === 'feu' ? 13 : 5; const d = el === 'feu' ? .19 : .16;
+      const side = el === 'feu' ? -.1 : 1.1; const sx = ox !== null ? ox + R(-12, 12) : W * (el === 'feu' ? R(.05, .3) : R(.7, .95)); const sy = oy !== null ? oy + R(-10, 10) : H + 20; const n = el === 'feu' ? 13 : 5; const d = el === 'feu' ? .19 : .16;
       if (el === 'feu') spawn(n, (i) => { const k = i / n; return { x: sx, y: sy, to: [x, y], from: [sx, sy], arc: side * 120, dl: k * .09, dur: d, size: (70 - k * 44), life: d + k * .09, c: [1, .55 - k * .2, .12], al: 1 }; });
       else spawn(n, (i) => ({ x: sx, y: sy, from: [sx + R(-70, 70), sy], to: [x + R(-26, 26), y + R(-26, 26)], arc: R(-60, 60), dl: i * .018, dur: d, size: R(34, 52), life: d + i * .018, k: 1, aim: 1, c: [.66, .9, 1], add: .3, al: 1 }));
       at(d, () => impact(el, u, v, pw));
