@@ -108,6 +108,7 @@ vec3 k=uC*(ring*1.1+body*(s*.55+s2*.3))+vec3(1.)*pow(ring,6.)*.55;gl_FragColor=v
   }
 
   // Branche les animations sur la carte du boss (rappelé à chaque nouvel affichage de la page)
+  let pend = []; let ro = null;
   function attach(o) {
     if (reduce.matches || dead) return false;
     const im = o.stage && o.stage.querySelector('img'); if (!im) return false;
@@ -116,7 +117,9 @@ vec3 k=uC*(ring*1.1+body*(s*.55+s2*.3))+vec3(1.)*pow(ring,6.)*.55;gl_FragColor=v
     if (fresh) { reset(); parts = []; bolts = []; timers = []; texReady = false; }
     st.gray = o.dead && st.mode === 'idle' ? 1 : st.gray; if (!o.dead && st.mode === 'idle') { st.gray = 0; st.dis = 0; st.op = 1; }
     stage.insertBefore(cv, im.nextSibling);
-    const key = im.getAttribute('src'); const go = () => { if (img !== im || !stage) return; measure(); upload(im, key); stage.classList.add('fxon'); if (o.enter && fresh) enter(); start(); };
+    // la zone du boss change de taille sans que la fenêtre bouge (colonnes, bandeau, polices) : on remesure
+    if (window.ResizeObserver) { ro = ro || new ResizeObserver(() => { if (stage && texReady) { measure(); start(); } }); ro.disconnect(); ro.observe(stage); }
+    const key = im.getAttribute('src'); const go = () => { if (img !== im || !stage) return; measure(); upload(im, key); stage.classList.add('fxon'); if (o.enter && fresh) enter(); start(); const q = pend; pend = []; q.forEach((a, i) => setTimeout(() => attack(...a), 60 + i * 140)); };
     if (im.complete && im.naturalWidth) go(); else im.addEventListener('load', go, { once: true });
     return true;
   }
@@ -157,6 +160,8 @@ vec3 k=uC*(ring*1.1+body*(s*.55+s2*.3))+vec3(1.)*pow(ring,6.)*.55;gl_FragColor=v
 
   // Une attaque : el = feu / givre / foudre ; res = normal, weak, heal, crit
   function attack(el, res = 'normal', org = null) {
+    // L'image du boss n'est pas encore prête : on garde les tirs (3 au plus) et on les joue dès qu'elle l'est
+    if (stage && !texReady && st.mode !== 'die' && st.mode !== 'flee') { if (pend.length < 3) pend.push([el, res, org]); return; }
     if (!stage || !texReady || st.mode === 'die' || st.mode === 'flee') return; start();
     // org : centre du bouton cliqué (coordonnées de l'écran). Sur ordinateur, les boutons sont à gauche du boss : le tir part de leur côté.
     let ox = null; let oy = null; if (org) { const r = stage.getBoundingClientRect(); ox = Math.max(-20, Math.min(W + 20, org[0] - r.left)); oy = Math.max(H * .15, Math.min(H + 20, org[1] - r.top)); }
