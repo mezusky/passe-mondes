@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Passe-Mondes</title>
 <meta name="description" content="Le mini-jeu de boss de la chaîne Mezusky Gaming : attaque les boss, monte ton héros, collectionne le butin.">
 <link rel="canonical" href="https://mezusky.github.io/passe-mondes/">
@@ -18,43 +18,48 @@
 <meta property="og:image:alt" content="Les boss de Passe-Mondes">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cinzel:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=30">
 <link rel="icon" type="image/png" href="favicon.png">
 </head>
 <body>
-<header class="top">
-  <div class="top-in">
-    <a class="brand" href="#combat">Passe-Mondes</a>
-    <nav class="tabs" aria-label="Menu">
-      <a href="#combat" data-tab="combat">Boss du moment</a>
-      <a href="#fiche" data-tab="fiche">Ma fiche</a>
-      <a href="#carnet" data-tab="carnet">Carnet de chasse</a>
-      <a href="#butin" data-tab="butin">Butin</a>
-      <a href="#classement" data-tab="classement">Classement</a>
-    </nav>
-    <div class="socials">
-      <a class="soc yt" id="lnk-yt" target="_blank" rel="noopener" title="La chaîne YouTube" aria-label="YouTube"><i></i><span class="lbl">YouTube</span></a>
-      <a class="soc tw hidden" id="lnk-tw" target="_blank" rel="noopener" title="La chaîne Twitch" aria-label="Twitch"><i></i><span class="lbl">Twitch</span></a>
+<div id="coque">
+  <header class="top j"><b class="marque cz">Passe-Mondes</b><button type="button" class="me" id="acct" aria-haspopup="true" aria-expanded="false"><span><b>Se connecter</b></span></button><button type="button" class="puce" id="puce" hidden></button><button type="button" class="pur" id="pur" title="Tes orbis : va les dépenser au Comptoir" hidden><img src="img/passage/orbis.webp" alt="Orbis"><span id="mo">0</span></button></header>
+  <div id="nouv" class="j" hidden></div>
+  <main class="view j" id="fight" hidden>
+    <div class="head">
+      <div class="t"><h1 class="cz" id="nm">…</h1><span class="tag" id="tg"></span></div>
+      <div class="sub" id="ti"></div>
+      <div class="hp"><u id="hb"></u><i id="ha"></i></div>
+      <div class="nums"><span id="pv"></span><button type="button" id="cb"></button></div>
+      <div class="route" id="rt"></div>
+      <p class="sig" id="sig" hidden></p>
+      <div id="lien"></div>
     </div>
-    <div class="acct-wrap">
-      <button type="button" class="acct" id="acct" aria-haspopup="true" aria-expanded="false"><span class="acct-in">Se connecter</span></button>
-      <div class="acct-pop" id="acctpop" hidden></div>
+    <a id="live" href="https://www.twitch.tv/mezusky_" target="_blank" rel="noopener" hidden><i></i><span><b>Boss surprise en live</b>Il vient de surgir dans le tchat</span><em>Rejoindre</em></a>
+    <div class="stage" id="stage"><img id="im" alt=""><div class="banniere" id="ban" hidden></div></div>
+    <div class="hint" id="hint" role="status"></div>
+    <div id="coach" hidden></div>
+    <div class="atk">
+      <button class="feu" data-el="feu"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 5.500 5.500 5.500 11A5.500 5.500 0 0 1 12 21a5.500 5.500 0 0 1-5.500-6c0-2.400 1.200-3.600 2-4.800.3 1.600 1.100 2.300 2 2.500C10 9 10.500 5.500 12 2z"/></svg>Feu</button>
+      <button class="givre" data-el="givre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.500v19M3.800 7.200l16.400 9.600M20.200 7.200 3.800 16.800M9.500 4.300 12 6.500l2.500-2.200M9.500 19.700 12 17.500l2.500 2.200"/></svg>Givre</button>
+      <button class="foudre" data-el="foudre"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.500 2 5 13.500h6L9.500 22 19 10h-6.200z"/></svg>Foudre</button>
     </div>
-  </div>
-</header>
-
-<main id="app"><div class="msg">Chargement…</div></main>
-
-<nav class="bottom" aria-label="Navigation">
-  <a href="#combat" data-tab="combat">Boss</a>
-  <a href="#fiche" data-tab="fiche">Fiche</a>
-  <a href="#carnet" data-tab="carnet">Carnet</a>
-  <a href="#butin" data-tab="butin">Butin</a>
-  <a href="#classement" data-tab="classement">Top</a>
-</nav>
+    <div id="fait" hidden></div>
+    <div id="loot" hidden></div>
+    <div class="over" id="volet" hidden></div>
+  </main>
+  <main class="view j" id="run" hidden><canvas id="rc" aria-label="Le Passage, jeu de course"></canvas><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.500" height="14" rx="1.500"/><rect x="13.500" y="5" width="4.500" height="14" rx="1.500"/></svg></button><div class="over" id="ro"></div></main>
+  <main class="view page j" id="tv" hidden></main>
+  <div id="vapp" hidden><main id="app"><div class="msg">Chargement…</div></main></div>
+  <nav class="j" aria-label="Menu"><button type="button" data-tab="combat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l10 10M14 4h6v6L9 21l-3-3-3 1 1-3 3-3M20 4 9 15"/></svg>Combat</button><button type="button" data-tab="passage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="4.500" r="2"/><path d="M6 11l3-3 5 1-3 5 4 2v5M11 14l-2 3H4M14 9l2 3h4"/></svg>Passage</button><button type="button" data-tab="carnet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg>Carnet</button><button type="button" data-tab="fiche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>Héros</button><button type="button" data-tab="chaine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9v6l5-3z"/></svg>Chaîne</button></nav>
+</div>
+<div class="acct-pop" id="acctpop" hidden></div>
 
 <script src="config.js"></script>
-<script src="app.js"></script>
+<script>window.PASSAGE_IMG = { orbis: 'img/passage/orbis.webp' }; ['tire-bouc', 'pingloo', 'grimouille', 'velocirapoule', 'bernard', 'pie-rate'].forEach((k) => { window.PASSAGE_IMG[k] = 'img/boss/' + k + '.webp'; });</script>
+<script src="heros.js?v=30"></script>
+<script src="passage.js?v=30"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
