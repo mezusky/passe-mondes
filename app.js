@@ -304,8 +304,8 @@
   function loadFx(cb) {
     if (window.PMFX) { queueMicrotask(cb); return; }
     if (fxAsked || matchMedia('(prefers-reduced-motion: reduce)').matches) return; fxAsked = true;
-    const go = () => { const x = document.createElement('script'); x.src = 'fx.js?v=2'; x.async = true; x.onload = () => fxHook && fxHook(); document.head.appendChild(x); };
-    if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
+    const go = () => { const x = document.createElement('script'); x.src = 'fx.js?v=3'; x.async = true; x.onload = () => fxHook && fxHook(); document.head.appendChild(x); };
+    go(); // chargé tout de suite : les sorts sont prêts dès le premier clic
   }
   const DESK = matchMedia('(min-width: 1100px)'); // ordinateur : colonne « Ce combat » toujours visible, tirs depuis les boutons
   const orig = (el) => { if (!matchMedia('(min-width: 900px)').matches) return null; const r = document.querySelector(`.atk [data-el="${el}"]`)?.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; };
