@@ -826,15 +826,17 @@ nav.j .dot2 { display: none; }
   .head h1:where(.j, .j *) { font-size: 34px; }
 }
 @media (min-width: 1100px) {
-  html, body { background: #06080b; }
-  #coque { max-width: 1440px; margin: 14px auto; height: calc(100dvh - 28px); border: 1px solid #ffffff17; border-radius: 10px; overflow: hidden; box-shadow: 0 24px 70px #000c; background: var(--bg); }
+  /* toute la largeur de l'écran est utilisée ; le cadre est autour de l'arène, pas autour du site */
   body:has(#fight:not([hidden])) #coque { background: var(--bg); }
+  #vapp > main { max-width: min(1640px, 100%); padding-left: 32px; padding-right: 32px; }
+  .cards3:where(:not(.j, .j *)) { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+  .page > *:where(.j, .j *) { max-width: min(1320px, 100%); }
   /* en-tête : nom à gauche, onglets au centre, compte à droite */
   #coque .top { padding: 0 22px; }
   #coque nav { left: 50%; transform: translateX(-50%); }
   #coque .marque { flex: 1; }
   /* combat : infos et attaques | arène | ce combat */
-  #fight:where(.j, .j *) { grid-template: "head stage side" auto "hint stage side" auto "atk stage side" auto "coach stage side" auto "fait stage side" 1fr / minmax(300px, 350px) minmax(0, 1fr) minmax(250px, 290px); max-width: none; padding: 0 22px; column-gap: 22px; }
+  #fight:where(.j, .j *) { grid-template: "head stage side" auto "hint stage side" auto "atk stage side" auto "coach stage side" auto "fait stage side" 1fr / clamp(320px, 23vw, 440px) minmax(0, 1fr) clamp(270px, 21vw, 400px); max-width: none; padding: 0 clamp(22px, 2.2vw, 44px); column-gap: clamp(22px, 2vw, 40px); }
   .stage:where(.j, .j *) { margin: 18px 0; border: 1px solid #ffffff12; border-radius: 8px; background: radial-gradient(62% 62% at 50% 52%, var(--w), #0b0d12 82%); }
   #live:where(.j, .j *) { margin: 32px 14px 0 0; }
   #cb:where(.j, .j *) { display: none; }
