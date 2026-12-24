@@ -826,8 +826,8 @@ nav.j .dot2 { display: none; }
   .head h1:where(.j, .j *) { font-size: 34px; }
   /* liens YouTube et Twitch en couleur dans l'en-tête : un site communautaire */
   .hs { display: inline-flex; align-items: center; gap: 7px; order: 0; height: 34px; padding: 0 12px; border: 1px solid #ffffff1f; border-radius: 6px; font-size: 13.5px; font-weight: 600; color: #eef1f6; text-decoration: none; white-space: nowrap; }
-  .hs svg { width: 18px; height: 18px; } .hs.yt svg { color: #ff4b50; } .hs.tw svg { color: #a77bff; }
-  .hs.yt:hover { border-color: #ff4b5088; background: #ff4b5014; } .hs.tw:hover { border-color: #a77bff88; background: #a77bff14; }
+  .hs svg { width: 18px; height: 18px; } .hs.yt svg, .hs.tw svg { color: #fff; }
+  .hs:hover { filter: brightness(1.12); }
 }
 @media (min-width: 900px) and (max-width: 1279px) { .hs { padding: 0 9px; font-size: 0; gap: 0; } .hs svg { width: 19px; height: 19px; } }
 @media (min-width: 1100px) {
