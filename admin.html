@@ -127,10 +127,11 @@
     <div id="suplist" class="soft" style="font-size:14px"></div>
     <span class="muted" style="font-size:12px">Abonnés Twitch : vérifiés toutes les 3 h, le cadre et l'aura s'activent tout seuls pour ceux qui ont relié leur Twitch (et reste 3 jours après la fin de l'abonnement). Dons : lus toutes les heures sur StreamElements ; 5 € = 30 jours pour le joueur qui écrit « MEZU » + son pseudo dans le message (ou dont le nom de donateur est son pseudo). Un don qu'on n'a pas pu relier apparaît ici : tu peux l'attribuer avec le pseudo du joueur.</span>
   </div></details>
-  <details class="card sec" id="secMc"><summary><span class="row-btn"><h2>Membres YouTube · code du mois</h2><span class="muted sm" id="mcSt"></span></span></summary><div class="in">
+  <details class="card sec" id="secMc"><summary><span class="row-btn"><h2>Membres YouTube · codes du mois</h2><span class="muted sm" id="mcSt"></span></span></summary><div class="in">
     <div id="mcinfo" class="soft" style="font-size:14px">Entre ta clé admin pour voir le code en cours.</div>
-    <div class="row-btn"><input id="mcnew" placeholder="Nouveau code (ex. TRESOR-JANV)" style="flex:1;text-transform:uppercase"><button class="btn small" id="mcsave">Enregistrer</button></div>
-    <span class="muted" style="font-size:12px">Publie le code dans un post réservé aux membres. Le membre le tape sur sa fiche : cadre, aura et badge Soutien pendant 30 jours. Change-le chaque mois.</span>
+    <div class="row-btn"><span class="soft sm" style="width:130px">Allié (3,99 €)</span><input id="mcnew" placeholder="Code Allié (ex. ALLIE-JANV)" style="flex:1;text-transform:uppercase"><button class="btn small" id="mcsave">Enregistrer</button></div>
+    <div class="row-btn"><span class="soft sm" style="width:130px">Porte-étendard (8,99 €)</span><input id="mcnew2" placeholder="Code Porte-étendard (ex. ETENDARD-JANV)" style="flex:1;text-transform:uppercase"><button class="btn small" id="mcsave2">Enregistrer</button></div>
+    <span class="muted" style="font-size:12px">Deux codes différents, chacun dans un post réservé à son niveau de membres. Le membre le tape sur sa fiche : Allié = cadre et emblème ; Porte-étendard = cadre, emblème, aura et étendard ; 30 jours. Change-les chaque mois. Twitch : abonnés de niveau 2 ou 3 = Porte-étendard. Dons : 9 € et plus = Porte-étendard.</span>
   </div></details>
   <details class="card sec" id="secNm"><summary><span class="row-btn"><h2>Pseudos · modération</h2><span class="muted sm" id="nmSt"></span></span></summary><div class="in">
     <span class="soft" style="font-size:14px">Les insultes, grossièretés, propos haineux, liens et noms réservés (Mezusky, admin, modo…) sont refusés automatiquement. Un pseudo est verrouillé 30 jours après chaque changement.</span>
@@ -286,7 +287,9 @@ $('#shadd').onclick = async () => { const r = await call('/api/admin/shield', 'P
 async function loadCode() {
   if (!$('#key').value) return;
   const j = await call('/api/admin/member-code', 'GET'); if (!j) return;
-  $('#mcSt').textContent = j.code ? 'code ' + j.code.code : 'aucun code'; $('#mcinfo').innerHTML = (j.code ? `Code en cours : <b>${esc(j.code.code)}</b>, valable jusqu'au ${new Date(j.code.until).toLocaleDateString('fr-FR')}` : 'Aucun code en cours.') + ` · ${j.supporters} soutien${j.supporters > 1 ? 's' : ''} actif${j.supporters > 1 ? 's' : ''}`;
+  const d = (c) => new Date(c.until).toLocaleDateString('fr-FR');
+  $('#mcSt').textContent = [j.code ? 'Allié ' + j.code.code : '', j.code2 ? 'Porte-étendard ' + j.code2.code : ''].filter(Boolean).join(' · ') || 'aucun code';
+  $('#mcinfo').innerHTML = `Allié : ${j.code ? `<b>${esc(j.code.code)}</b> jusqu'au ${d(j.code)}` : 'aucun code'}<br>Porte-étendard : ${j.code2 ? `<b>${esc(j.code2.code)}</b> jusqu'au ${d(j.code2)}` : (j.code2 === undefined ? 'serveur pas encore à jour' : 'aucun code')}<br><span class="muted">${j.supporters} soutien${j.supporters > 1 ? 's' : ''} actif${j.supporters > 1 ? 's' : ''}${j.etendards !== undefined ? `, dont ${j.etendards} Porte-étendard` : ''}</span>`;
 }
 $('#key').addEventListener('change', loadCode); loadCode();
 async function loadSupport() {
@@ -314,7 +317,8 @@ $('#key').addEventListener('change', loadNames); loadNames();
 $('#nmsave').onclick = async () => { const r = await call('/api/admin/names', 'POST', { words: $('#nmwords').value }); if (r) { status(r.message, true); loadNames(); } };
 $('#nmreset').onclick = async () => { const who = $('#nmwho').value.trim(); if (!who) return; const r = await call('/api/admin/names/reset', 'POST', { who }); if (r) { status(r.message, true); $('#nmwho').value = ''; } };
 $('#supsync').onclick = async () => { const r = await call('/api/admin/support/sync', 'POST', {}); if (r) { status(r.message, true); loadSupport(); loadCode(); } };
-$('#mcsave').onclick = async () => { const j = await call('/api/admin/member-code', 'POST', { code: $('#mcnew').value }); if (j) { status(j.message, true); loadCode(); } };
+$('#mcsave').onclick = async () => { const j = await call('/api/admin/member-code', 'POST', { code: $('#mcnew').value, tier: 1 }); if (j) { status(j.message, true); loadCode(); } };
+$('#mcsave2').onclick = async () => { const j = await call('/api/admin/member-code', 'POST', { code: $('#mcnew2').value, tier: 2 }); if (j) { status(j.message, true); loadCode(); } };
 $('#spec').onclick = async () => { if (!confirm('Lancer un boss spécial ?')) return; const j = await call('/api/admin/special', 'POST', {}); if (j) status(j.message, true); };
 $('#endDead').onclick = async () => { if (!confirm('Déclarer le boss vaincu et distribuer le butin ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'dead' }); if (j) status(`Boss vaincu : ${j.rewarded} joueur(s) récompensé(s).`, true); };
 $('#endFled').onclick = async () => { if (!confirm('Faire fuir le boss ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'fled' }); if (j) status('Le boss a fui.', true); };
