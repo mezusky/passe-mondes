@@ -912,3 +912,14 @@ nav.j .dot2 { display: none; }
 }
 @media (min-width: 1100px) and (max-height: 820px) { .vid img { display: none; } }
 @media (min-width: 1100px) and (max-height: 760px) { .head:where(.j, .j *) { padding-top: 16px; } .atk svg:where(.j, .j *) { width: 74px; height: 74px; padding: 20px; } }
+
+/* icônes peintes des pouvoirs du Passage (le médaillon remplace la pastille dessinée) */
+img.ic.im { display: block; width: 28px; height: 28px; border-radius: 50%; object-fit: contain; }
+.cols i:has(img.im), .pvg button:has(img.im), .med:has(img.im) { background: none !important; box-shadow: none !important; }
+.cols i img.ic.im { width: 64px; height: 64px; filter: drop-shadow(0 3px 8px #000a); }
+.cols i:has(img.im) { width: 64px; height: 64px; }
+.pvg img.ic.im { width: 50px; height: 50px; opacity: .78; transition: opacity .15s; }
+.pvg .a img.ic.im, .pvg [aria-pressed=true] img.ic.im { opacity: 1; }
+.pvg [aria-pressed=true] img.ic.im { box-shadow: 0 0 0 2px #0a1120, 0 0 0 3.5px var(--c), 0 6px 18px #000a; }
+.med img.ic.im { width: 104px; height: 104px; filter: drop-shadow(0 4px 12px #000a); }
+.med:has(img.im) .an { inset: -6px; }
