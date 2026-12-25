@@ -982,3 +982,15 @@ svg.cg { overflow: visible; }
 #run.pret #pch { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
 @keyframes pch { to { transform: translateX(122%); } }
 @media (prefers-reduced-motion: reduce) { #pch i::after { animation: none; width: 100%; } }
+
+/* mode test : petit volet discret, visible seulement par un héros de test */
+#banc { position: absolute; right: 12px; bottom: 12px; z-index: 6; width: max-content; max-width: min(300px, calc(100% - 24px)); font-size: 13px; color: #dfe4ee; background: #0c1322; border: 1px solid #e0b45c66; border-radius: 4px; }
+#banc summary { padding: 7px 14px; cursor: pointer; list-style: none; color: #ecd195; font-weight: 600; } #banc summary::-webkit-details-marker { display: none; }
+#banc .bt-in { padding: 0 14px 14px; width: 298px; max-width: 100%; box-sizing: border-box; } #banc p { margin: 0 0 10px; color: #a9b4c7; }
+#banc .bt-f { display: grid; gap: 10px; margin-top: 12px; } #banc .bt-f[hidden] { display: none; }
+#banc label { display: grid; gap: 4px; color: #a9b4c7; } #banc select { width: 100%; min-height: 38px; padding: 0 8px; color: #f1ecdf; background: #141c2e; border: 1px solid #ffffff2b; border-radius: 3px; font: inherit; }
+#banc .bt-o, #banc .bt-l { display: flex; flex-wrap: wrap; gap: 6px; } #banc .bt-o button, #banc .bt-l button { flex: 1 1 auto; min-height: 36px; padding: 0 10px; color: #dfe4ee; background: none; border: 1px solid #ffffff2b; border-radius: 3px; font: inherit; cursor: pointer; }
+#banc .bt-l [data-t=recharge] { flex-basis: 100%; }
+#banc .bt-o button[aria-pressed=true] { border-color: #e0b45c; color: #ecd195; }
+body.reel #fight .atk, body.reel #fight #coach { display: none; }
+@media (max-width: 899px) { #banc { bottom: auto; top: 200px; } }
