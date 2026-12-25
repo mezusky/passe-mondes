@@ -526,9 +526,10 @@
     course = null; PAS = { ...PAS, ...r }; if (ME) { const t = ME.tier; Object.assign(ME, { level: r.level, xp: r.xpNow, xpNext: r.xpNext, runes: r.runes }); if (r.levels) { await loadMe(); if (ME && ME.tier > t) toast('Nouvelle tenue débloquée !'); } paintAcct(); }
     return { xp: r.xp, orbis: r.orbis, rec: r.rec, best: r.best, lvl: r.level, k0: r.levels ? 0 : k0, k1: r.xpNext ? r.xpNow / r.xpNext : 1, rate: pasTxt() };
   }
-  let pasInit = false;
+  let pasInit = false; const tenueMoi = () => ({ sexe: ME?.hero || 'garcon', look: ME?.tier || 0 });
   async function viewPassage() {
-    await loadPas(); if (!BOSS) await loadBoss().catch(() => {});
+    const moi = tour; $('#run').classList.toggle('pret', false); const vite = setTimeout(() => $('#run').classList.add('lent'), 140); // écran d'attente, seulement s'il faut vraiment attendre
+    try { await Promise.all([loadPas(), BOSS ? 0 : loadBoss().catch(() => {}), window.Passage.pret(tenueMoi())]); } finally { clearTimeout(vite); } if (moi !== tour) return;
     if (!pasInit) {
       pasInit = true;
       window.Passage.init({ canvas: $('#rc'), panel: $('#ro'), alive: () => !$('#run').hidden, rules: PAS.rules, talents: () => PAS.tal, look: () => ({ sexe: ME?.hero || 'garcon', look: ME?.tier || 0, membre: isPE(ME) }), pouvoirs, achetable, xpMult: () => PAS.xpMult || 1,
@@ -540,7 +541,7 @@
         end: (z) => finCourse(z), left: (z) => { finCourse(z, true).then((r) => { if (r.xp || r.orbis) toast(`Course comptée : +${r.xp} XP, +${r.orbis} orbis`); }).catch(() => {}); } });
       window.addEventListener('pagehide', () => window.Passage.stop());
     }
-    window.Passage.idle();
+    window.Passage.idle(); $('#run').classList.add('pret'); $('#run').classList.remove('lent');
     stopTab = () => { window.Passage.stop(); document.body.classList.remove('course'); };
   }
   $('#pause').onclick = () => window.Passage.pause();
@@ -876,4 +877,6 @@
   }
 
   show();
+  // images du Passage chargées en avance, une fois la page au calme (sauf en économie de données)
+  if (!navigator.connection?.saveData) window.addEventListener('load', () => setTimeout(() => window.Passage?.pret(tenueMoi()), 3500));
 })();
