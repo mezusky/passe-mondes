@@ -131,10 +131,11 @@
   function supportBlock(m) {
     const S = m.support || {}; const L = m.linked || {};
     const ok = (t) => `<span class="sup-ok">✓ ${t}</span>`;
+    const codeYt = !S.youtube || !isPE(m) || S.youtube - Date.now() < 10 * 86400000; // un Allié peut entrer un code Porte-étendard ; un code du nouveau mois passe dès 10 jours avant la fin
     return `<details class="acc-sec" id="supsec"><summary><span>Soutien</span>${isSup(m) ? '<span class="sup-pill">♥ actif</span>' : '<span class="muted" style="font-size:12px">cadre et aura</span>'}</summary>
       <div class="acc-body">
         <p class="muted" style="margin:0;font-size:12px">${isSup(m) ? (isPE(m) ? 'Merci, Porte-étendard ! Ton cadre, ton aura et ton étendard sont actifs.' : 'Merci, Allié de la Guilde ! Ton cadre et son emblème sont actifs.') : 'Membre YouTube, abonné Twitch ou un don : le cadre de la Guilde, et l\'aura et l\'étendard au niveau Porte-étendard. Aucun avantage en combat.'}</p>
-        <div class="sup-line"><b>Membre YouTube</b>${S.youtube ? ok(`jusqu'au ${dShort(S.youtube)}`) : '<span style="display:flex;gap:6px"><input id="mcode" placeholder="Code" style="width:96px;text-transform:uppercase"><button class="btn small" id="mcb">OK</button></span>'}</div>
+        <div class="sup-line" style="flex-wrap:wrap"><b>Membre YouTube</b>${S.youtube ? ok(`jusqu'au ${dShort(S.youtube)}`) : ''}${codeYt ? `<span style="display:flex;gap:6px;margin-left:auto"><input id="mcode" placeholder="${S.youtube ? 'Nouveau code' : 'Code'}" aria-label="Code du mois" style="width:112px;text-transform:uppercase"><button class="btn small" id="mcb">OK</button></span>` : ''}</div>
         <div class="sup-line"><b>Abonné Twitch</b>${S.twitch ? ok('actif') : `<span class="muted" style="font-size:12px">${L.twitch ? 'automatique' : 'relie ton Twitch'}</span>`}</div>
         <div class="sup-line"><b>Don</b>${S.don ? ok(`jusqu'au ${dShort(S.don)}`) : '<span class="muted" style="font-size:12px">5 € = 30 jours</span>'}</div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Message du don :</span><code class="k" style="font-size:12px">MEZU ${esc(m.pseudo)}</code><button class="btn small" id="dccopy" type="button">Copier</button>${m.tipUrl ? `<a class="btn small" href="${esc(m.tipUrl)}" target="_blank" rel="noopener" style="text-decoration:none">Faire un don</a>` : ''}</div>
