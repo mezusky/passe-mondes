@@ -843,7 +843,7 @@ nav.j .dot2 { display: none; }
   .head:where(.j, .j *), .hint:where(.j, .j *), .atk:where(.j, .j *) { background: #15171d; border: 1px solid #ffffff14; margin: 0; }
   .head:where(.j, .j *) { padding: 18px 22px 6px; border-bottom: 0; border-radius: 8px 8px 0 0; }
   .head h1:where(.j, .j *) { font-size: 28px; }
-  .hint:where(.j, .j *) { padding: 8px 22px 0; border-block: 0; }
+  .hint:where(.j, .j *) { padding: 8px 22px 0; border-block: 0; border-radius: 0; }
   .atk:where(.j, .j *) { padding: 12px 22px 18px; border-top: 0; border-radius: 0 0 8px 8px; }
   .atk svg:where(.j, .j *) { width: 78px; height: 78px; padding: 21px; }
   #fight.fini .head:where(.j, .j *) { border-bottom: 1px solid #ffffff14; border-radius: 8px; padding-bottom: 18px; }
