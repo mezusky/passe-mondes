@@ -994,3 +994,14 @@ svg.cg { overflow: visible; }
 #banc .bt-o button[aria-pressed=true] { border-color: #e0b45c; color: #ecd195; }
 body.reel #fight .atk, body.reel #fight #coach { display: none; }
 @media (max-width: 899px) { #banc { bottom: auto; top: 200px; } }
+#banc[open] summary { display: flex; justify-content: space-between; align-items: center; min-height: 40px; } #banc[open] summary::after { content: "Fermer"; font-weight: 400; color: #dfe4ee; text-decoration: underline; text-underline-offset: 3px; }
+/* barres de défilement fines et sombres partout */
+* { scrollbar-width: thin; scrollbar-color: #46546f transparent; }
+/* volet classement et aide : seule la liste défile, avec de l'air avant la barre ; centré sur ordinateur */
+#volet .feuille { display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; }
+#volet .dedans { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+#volet .dedans > * { flex-shrink: 0; }
+#volet .rg { flex: 0 1 auto; min-height: 130px; max-height: none; padding-right: 12px; scrollbar-gutter: stable; }
+#volet .rg i { flex: none; width: 24px; font-variant-numeric: tabular-nums; } #volet .rg b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #volet .rg span { flex: none; }
+@media (min-width: 1100px) { #volet { align-items: center; } #volet .feuille { margin: auto; max-height: min(640px, 86%); padding: 10px 24px 20px; border: 1px solid #ffffff24; border-radius: 6px; } }
+#volet .rg + .tx { margin-top: 14px; } @media (max-width: 899px) { #volet .rg { padding-right: 0; scrollbar-gutter: auto; } }
