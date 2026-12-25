@@ -275,7 +275,7 @@
   let ATT = 0; // attaques tapées, pas encore comptées par le serveur
   const mineOf = () => BOSS?.mine || { attacks: 0, damage: 0 };
   const faites = () => Math.min(DATA.rules.attackCap, mineOf().attacks + ATT);
-  const reste = () => (BOSS?.boss?.status === 'active' ? DATA.rules.attackCap - faites() : 0);
+  const reste = () => (BOSS?.boss?.status === 'active' && !reel() ? DATA.rules.attackCap - faites() : 0);
   const duree = (t) => { const m = Math.max(0, Math.round((t - Date.now()) / 60000)); const h = Math.floor(m / 60); return h ? `${h} h${m % 60 && h < 10 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `${Math.max(1, m)} min`; };
   const FONDS = { velocirapoule: '#4a2413', pingloo: '#16304c', grimouille: '#20401c', 'pie-rate': '#15304a', 'tire-bouc': '#47301a', bernard: '#472613', 'jurassic-pork': '#403a16', 'king-congele': '#1c3550', pandastre: '#4a2a14', chatastrophe: '#33194a', codzilla: '#123c48', tresorus: '#4a3710', krakalin: '#4a1620' };
   const vidId = (u) => (String(u || '').match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/) || [])[1] || '';
@@ -288,7 +288,11 @@
     e.className = 'puce' + (ok || b.status === 'dead' ? ' ok' : ''); e.setAttribute('aria-label', on ? `${b.name}, ${n} attaques sur ${cap}. Voir le combat` : `${b.name}. Voir le combat`);
     e.innerHTML = `<i><img src="${bossImg(b.kind)}" alt=""><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.500" pathLength="100"/><circle class="p" cx="20" cy="20" r="18.500" pathLength="100" stroke-dasharray="${on ? n / cap * 100 : 100} 100"/></svg></i><span><b>${on ? (ok ? 'Attaques faites' : `${n} / ${cap}`) : b.status === 'dead' ? 'Vaincu' : 'Enfui'}</b><small>${on ? (ok ? `fin dans ${duree(b.endsAt)}` : 'attaques') : b.errant ? 'errant' : 'grand boss'}</small></span>`;
   }
-  async function loadBoss() { const s = await api('/api/boss'); if (!ATT) BOSS = s; LATEST = s.latestVideo || false; puce(); return s; }
+  // Mode test : le héros de test a son propre boss ; « le vrai boss » se regarde sans pouvoir l'attaquer
+  let REEL = store.get('pm_reel') === '1';
+  const reel = () => !!ME?.isTest && REEL;
+  const bossUrl = () => `/api/boss${reel() ? '?reel=1' : ''}`;
+  async function loadBoss() { const s = await api(bossUrl()); if (!ATT) BOSS = s; LATEST = s.latestVideo || false; puce(); return s; }
   const share = async (text) => {
     try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; } } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); toast('Copié ! Colle-le où tu veux.'); } catch { toast('Copie impossible sur ce navigateur.'); }
@@ -316,6 +320,29 @@
       cadre('<p class="ens">Chargement…</p>');
       try { const { players } = await api('/api/leaderboard'); if (e.hidden) return; cadre(`<ol class="rg">${players.slice(0, 20).map((q, i) => `<li class="${q.id === ME?.id ? 'moi' : ''}"><a href="#heros/${encodeURIComponent(q.id)}"><i>${i + 1}</i><b>${esc(q.pseudo)}${q.supporter ? ' <u role="img" aria-label="soutien">♥</u>' : ''}</b><span>niveau ${q.level}</span></a></li>`).join('')}</ol><p class="tx"><a href="#classement">Voir le classement complet</a></p>`); } catch (x) { cadre(`<p class="tx">${esc(x.message)}</p>`); }
     }
+  }
+
+  // ---------------- mode test (héros de test uniquement) ----------------
+  function bancTest() {
+    const on = !!ME?.isTest && !$('#fight').hidden; let e = $('#banc'); document.body.classList.toggle('reel', on && REEL);
+    if (!on) { e?.remove(); return; } if (e) return;
+    e = document.createElement('details'); e.id = 'banc'; const vus = Object.entries(DATA.bosses);
+    const opt = (l) => l.map(([k, b]) => `<option value="${k}">${esc(b.name)}</option>`).join('');
+    e.innerHTML = `<summary>Test</summary><div class="bt-in"><p>Ton boss à toi. Rien ne compte pour les autres joueurs.</p>
+      <div class="bt-o" role="group" aria-label="Boss affiché"><button type="button" data-r="0">Mon boss de test</button><button type="button" data-r="1">Le vrai boss</button></div>
+      <div class="bt-f"><label>Créature<select id="btk"><optgroup label="Grands boss">${opt(vus.filter(([, b]) => !b.errant))}</optgroup><optgroup label="Errants">${opt(vus.filter(([, b]) => b.errant))}</optgroup></select></label>
+      <label>Résistance<select id="bts"><option value="rapide">Tombe en 5 coups environ</option><option value="normal" selected>Tombe en 20 coups environ</option><option value="long">Ne tombe pas</option></select></label>
+      <button type="button" class="bt or" data-t="boss">Faire apparaître</button>
+      <div class="bt-l"><button type="button" data-t="recharge">Recharger mes attaques</button><button type="button" data-t="mort">Victoire</button><button type="button" data-t="fuite">Fuite</button></div></div></div>`;
+    $('#fight').append(e); const maj = () => { e.querySelectorAll('[data-r]').forEach((x) => x.setAttribute('aria-pressed', String((x.dataset.r === '1') === REEL))); e.querySelector('.bt-f').hidden = REEL; }; maj();
+    if (BOSS?.boss && DATA.bosses[BOSS.boss.kind]) e.querySelector('#btk').value = BOSS.boss.kind;
+    e.addEventListener('click', async (v) => {
+      const x = v.target.closest('button'); if (!x) return;
+      if (x.dataset.r) { REEL = x.dataset.r === '1'; store.set('pm_reel', REEL ? '1' : '0'); document.body.classList.toggle('reel', REEL); maj(); show(); return; }
+      x.disabled = true;
+      try { const r = await api('/api/test', { method: 'POST', body: { action: x.dataset.t, kind: $('#btk').value, size: $('#bts').value } }); toast(r.message); ATT = 0; await loadMe(); show(); } catch (err) { toast(err.message); }
+      x.disabled = false; if (!DESK.matches) e.open = false; // téléphone : le volet se range pour laisser voir le combat
+    });
   }
 
   // ---------------- combat ----------------
@@ -369,7 +396,7 @@
       return `Un élément fait très mal. Trouve-le${rot}${soin}.`;
     };
     const render = () => {
-      if ($('#fight').hidden) return; const b = BOSS.boss; const cap = DATA.rules.attackCap; puce(); if (!b && $('#side')) $('#side').hidden = true;
+      if ($('#fight').hidden) return; bancTest(); const b = BOSS.boss; const cap = DATA.rules.attackCap; puce(); if (!b && $('#side')) $('#side').hidden = true;
       $('#live').href = CFG.TWITCH_URL || '#';
       if (!b) { setText('#nm', 'Tout est calme'); setText('#ti', 'Aucun boss pour l\'instant'); setText('#tg', ''); $('#stage').hidden = true; ['.hp', '.nums', '#rt', '#sig'].forEach((s) => { $('#fight ' + s).hidden = true; }); $('#fight').classList.add('fini'); $('#coach').hidden = true; $('#fait').hidden = false; setHtml('#fait', `<p>${nextBoss()}</p><div class="acts"><a class="bt or" href="#passage">Courir</a></div>`); video(BOSS.latestVideo && { ...BOSS.latestVideo, url: `https://www.youtube.com/watch?v=${BOSS.latestVideo.id}` }, 'Dernière vidéo'); return; }
       const alive = b.status === 'active'; const mine = mineOf(); const n = faites(); const fini = alive && n >= cap; const p = Math.max(0, b.hp / b.hpMax);
@@ -377,15 +404,15 @@
       document.documentElement.style.setProperty('--w', FONDS[b.kind] || '#1a1c22');
       setText('#nm', b.name); setText('#ti', b.title); const im = $('#im'); const src = bossImg(b.kind); if (im.dataset.s !== src) { im.dataset.s = src; im.src = src; im.alt = b.name; }
       const st = $('#stage').classList; st.toggle('dead', !alive); st.toggle('diving', !!b.diving); st.toggle('special', !!b.special); $('#fight').classList.toggle('dead', !alive);
-      setText('#tg', alive ? `${b.errant ? 'Errant' : 'Grand boss'}, encore\u00a0${duree(b.endsAt).replace(/ /g, '\u00a0')}` : b.status === 'dead' ? 'Vaincu' : 'Il s\'est enfui');
+      setText('#tg', b.arena === 'test' ? (alive ? 'Boss de test, rien que pour toi' : b.status === 'dead' ? 'Vaincu' : 'Il s\'est enfui') : alive ? `${b.errant ? 'Errant' : 'Grand boss'}, encore\u00a0${duree(b.endsAt).replace(/ /g, '\u00a0')}` : b.status === 'dead' ? 'Vaincu' : 'Il s\'est enfui');
       $('#ha').style.transform = $('#hb').style.transform = `scaleX(${p})`; setText('#pv', `${fmt(Math.max(0, b.hp))} / ${fmt(b.hpMax)} PV`);
       const rang = ME ? (b.top || []).findIndex((q) => q.pseudo === ME.pseudo && q.attacks) : -1; setText('#cb', b.participants ? `${b.participants} joueur${b.participants > 1 ? 's' : ''}${rang >= 0 ? `, toi ${rang + 1}${rang ? 'e' : 'er'}` : ''}` : 'Classement et aide');
-      $('#rt').hidden = !alive; if (alive) setHtml('#rt', `<span class="tr" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i < n ? 'ok' : ''}${i === 9 ? ' cap' : ''}"></i>`).join('')}</span><span><b>${n}</b> / ${cap} attaques${n >= DATA.rules.minAttacksForLoot ? ', butin assuré s\'il tombe' : `, encore ${DATA.rules.minAttacksForLoot - n} pour le butin`}</span>`);
+      $('#rt').hidden = !alive || reel(); if (alive) setHtml('#rt', `<span class="tr" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i < n ? 'ok' : ''}${i === 9 ? ' cap' : ''}"></i>`).join('')}</span><span><b>${n}</b> / ${cap} attaques${n >= DATA.rules.minAttacksForLoot ? ', butin assuré s\'il tombe' : `, encore ${DATA.rules.minAttacksForLoot - n} pour le butin`}</span>`);
       const sg = infos(b); $('#sig').hidden = !sg; setHtml('#sig', sg);
       video(b.video, 'Réveillé par la vidéo'); if (!b.video && !b.errant) video(BOSS.latestVideo && { ...BOSS.latestVideo, url: `https://www.youtube.com/watch?v=${BOSS.latestVideo.id}` }, 'Dernière vidéo');
       if (!b.video && b.errant) setHtml('#lien', '<p><b>Le prochain grand boss arrivera avec la prochaine vidéo.</b></p>');
       const ban = b.diving ? 'Il a plongé, il remonte dans un instant' : b.rage && alive ? 'Rage : les coups comptent double' : ''; $('#ban').hidden = !ban; setText('#ban', ban);
-      setHtml('#hint', alive ? conseil(b) : '');
+      setHtml('#hint', !alive ? '' : reel() ? 'Tu regardes le vrai combat. En mode test, tu ne peux pas l\'attaquer.' : conseil(b));
       const sd = $('#side'); if (sd) { sd.hidden = !DESK.matches; if (DESK.matches) setHtml('#side', cote(b)); }
       const vd = $('#vid'); if (vd) { const vv = b.video ? { url: b.video.url, title: b.video.title, t: 'Réveillé par la vidéo' } : BOSS.latestVideo ? { url: `https://www.youtube.com/watch?v=${BOSS.latestVideo.id}`, title: BOSS.latestVideo.title, t: 'Dernière vidéo' } : null; const id = vv && vidId(vv.url); vd.hidden = !DESK.matches || !id; if (DESK.matches && id) setHtml('#vid', `<a href="${esc(vv.url)}" target="_blank" rel="noopener"><img src="${vidImg(id, 'hqdefault')}" alt=""><small>${vv.t}</small><b>${esc(vv.title)}</b><span class="yt">Regarder sur YouTube</span></a>`); }
       $('#fight').classList.toggle('fini', fini || !alive); $('#fait').hidden = !(fini || !alive);
@@ -414,7 +441,7 @@
 
     async function attack(el) {
       const b = BOSS?.boss; const t = Date.now();
-      if (!b || b.status !== 'active' || !$('#loot').hidden || t - lastClick < 1000) return; // une attaque par seconde
+      if (!b || b.status !== 'active' || reel() || !$('#loot').hidden || t - lastClick < 1000) return; // une attaque par seconde
       if (faites() >= DATA.rules.attackCap) { stopHold(); return; }
       lastClick = t; const k = known(el); window.PMFX?.attack(el, k || 'normal', orig(el)); buzz(12);
       if (!window.PMFX) { const s = $('#stage'); s.classList.remove('hit'); void s.offsetWidth; s.classList.add('hit'); }
@@ -482,7 +509,7 @@
       if (document.hidden || queue.length || sending) return; const b = BOSS.boss;
       if (Date.now() - lastPoll < (b?.status === 'active' || Date.now() - (b?.endedAt || 0) < 180000 ? 14000 : 59000)) return;
       lastPoll = Date.now(); direct();
-      try { const s = await api('/api/boss'); if (queue.length || sending) return; BOSS = s; render(); fetchRecap(); } catch { /* */ }
+      try { const s = await api(bossUrl()); if (queue.length || sending) return; BOSS = s; render(); fetchRecap(); } catch { /* */ }
     };
     const iPoll = setInterval(poll, 15000); document.addEventListener('visibilitychange', poll, o);
     stopTab = () => { stopHold(); ac.abort(); clearInterval(iFlush); clearInterval(iPoll); clearTimeout(dire.t); $('#volet').hidden = true; $('#loot').hidden = true; if (queue.length) { flush(); } fxHook = null; };
