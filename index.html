@@ -19,7 +19,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="style.css?v=33">
 <link rel="icon" type="image/png" href="favicon.png">
 </head>
 <body>
@@ -51,7 +51,7 @@
     <aside class="side" id="side" hidden></aside>
     <div class="over" id="volet" hidden></div>
   </main>
-  <main class="view j" id="run" hidden><canvas id="rc" aria-label="Le Passage, jeu de course"></canvas><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.500" height="14" rx="1.500"/><rect x="13.500" y="5" width="4.500" height="14" rx="1.500"/></svg></button><div class="over" id="ro"></div></main>
+  <main class="view j" id="run" hidden><canvas id="rc" aria-label="Le Passage, jeu de course"></canvas><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.500" height="14" rx="1.500"/><rect x="13.500" y="5" width="4.500" height="14" rx="1.500"/></svg></button><div class="over" id="ro"></div><div id="pch" role="status"><b>Le Passage</b><i></i><span>Le portail s'ouvre…</span></div></main>
   <main class="view page j" id="tv" hidden></main>
   <div id="vapp" hidden><main id="app"><div class="msg">Chargement…</div></main><aside class="rail j" id="rail" hidden></aside></div>
   <nav class="j" aria-label="Menu"><button type="button" data-tab="combat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l10 10M14 4h6v6L9 21l-3-3-3 1 1-3 3-3M20 4 9 15"/></svg>Combat</button><button type="button" data-tab="passage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="4.500" r="2"/><path d="M6 11l3-3 5 1-3 5 4 2v5M11 14l-2 3H4M14 9l2 3h4"/></svg>Passage</button><button type="button" data-tab="carnet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg>Carnet</button><button type="button" data-tab="fiche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>Héros</button><button type="button" data-tab="chaine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9v6l5-3z"/></svg>Chaîne</button></nav>
@@ -60,8 +60,8 @@
 
 <script src="config.js"></script>
 <script>window.PASSAGE_IMG = { orbis: 'img/passage/orbis.webp' }; ['tire-bouc', 'pingloo', 'grimouille', 'velocirapoule', 'bernard', 'pie-rate'].forEach((k) => { window.PASSAGE_IMG[k] = 'img/boss/' + k + '.webp'; });</script>
-<script src="heros.js?v=32"></script>
-<script src="passage.js?v=32"></script>
-<script src="app.js?v=32"></script>
+<script src="heros.js?v=33"></script>
+<script src="passage.js?v=33"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>
