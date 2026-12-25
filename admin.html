@@ -59,6 +59,8 @@
     .grid2 { grid-template-columns: 1fr; }
   }
   @media (max-width: 420px) { .dash { grid-template-columns: 1fr; } .tile { border-left: 0 !important; } .tile + .tile { border-top: 1px solid #ffffff10; } }
+  /* case enregistrée : verrouillée, le bouton devient « Modifier » */
+  .adm input.verr, .adm textarea.verr { background: #12261b !important; border-color: #1f5a3c !important; color: #9be5bd !important; cursor: default; }
 </style>
 </head>
 <body>
@@ -204,6 +206,20 @@ $('#key').addEventListener('change', () => { try { localStorage.setItem('guilde_
 let DATA = null; let INIT = {};
 
 function status(text, ok) { const s = $('#status'); s.textContent = text; s.className = 'msg ' + (ok ? 'ok' : 'err'); }
+// Cases enregistrées : une fois la valeur acceptée par le serveur, la case se verrouille et son bouton devient « Modifier ».
+// Échap annule la modification ; en cas d'erreur, la case reste ouverte.
+function fermer(inp, on) { inp.readOnly = on; inp.classList.toggle('verr', on); if (inp._b) inp._b.textContent = on ? 'Modifier' : inp._nom; }
+function poser(inp, v) { if (inp._ed) return; inp.value = v; inp._v = v; fermer(inp, !!v); } // valeur du serveur, sans effacer une saisie en cours
+function verrou(inp, btn, envoyer) {
+  inp._b = btn; inp._nom = btn.textContent; if (inp._v) fermer(inp, true);
+  btn.onclick = async () => {
+    if (inp.readOnly) { inp._ed = true; fermer(inp, false); inp.focus(); inp.select(); return; }
+    btn.disabled = true; const j = await envoyer(inp.value.trim()).catch(() => { status('Serveur injoignable, rien n\'est enregistré.', false); return null; }); btn.disabled = false;
+    if (j) { inp._ed = false; poser(inp, inp.value.trim()); }
+  };
+  inp.addEventListener('input', () => { inp._ed = true; });
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Escape' && inp._ed) { inp._ed = false; poser(inp, inp._v || ''); } if (e.key === 'Enter' && inp.tagName === 'INPUT' && !inp.readOnly) btn.click(); });
+}
 async function call(path, method, body, withHero) {
   const headers = { 'Content-Type': 'application/json', 'X-Admin-Key': $('#key').value };
   if (withHero && heroToken) headers.Authorization = 'Bearer ' + heroToken;
@@ -243,7 +259,7 @@ async function loadVideos(refresh) {
   const j = await call('/api/admin/auto' + (refresh ? '?refresh=1' : ''), 'GET');
   if (!j) return;
   AUTO = j; refreshDash();
-  $('#auto').checked = j.on; $('#errant').checked = !!j.errant; $('#passon').checked = !!j.passage; $('#hnote').value = j.note || ''; $('#story').hidden = !j.story; $('#storyt').textContent = j.story || '';
+  $('#auto').checked = j.on; $('#errant').checked = !!j.errant; $('#passon').checked = !!j.passage; poser($('#hnote'), j.note || ''); $('#story').hidden = !j.story; $('#storyt').textContent = j.story || '';
   const st = j.stats; let html = '';
   if (st) {
     // repère simple : la nouvelle vidéo comparée à ce que tes vidéos font d'habitude au total
@@ -263,7 +279,7 @@ $('#auto').onchange = async () => { const j = await call('/api/admin/auto', 'POS
 $('#passon').onchange = async () => { const j = await call('/api/admin/passage', 'POST', { on: $('#passon').checked }); if (j) status(j.message, true); };
 $('#errant').onchange = async () => { const j = await call('/api/admin/errant', 'POST', { on: $('#errant').checked }); if (j) status(j.message, true); };
 $('#storyc').onclick = async () => { try { await navigator.clipboard.writeText($('#storyt').textContent); status('Chronique copiée.', true); } catch { status('Copie impossible : sélectionne le texte.', false); } };
-$('#hnotego').onclick = async () => { const j = await call('/api/admin/note', 'POST', { note: $('#hnote').value }); if (j) status(j.message, true); };
+verrou($('#hnote'), $('#hnotego'), async (v) => { const j = await call('/api/admin/note', 'POST', { note: v }); if (j) status(j.message, true); return j; });
 $('#evgo').onclick = async () => { const j = await call('/api/admin/event', 'POST', { mult: $('#evm').value, days: $('#evd').value, label: $('#evl').value || undefined }); if (j) status(j.message, true); };
 $('#evstop').onclick = async () => { const j = await call('/api/admin/event', 'POST', { days: 0 }); if (j) status(j.message, true); };
 async function loadShield() {
@@ -288,6 +304,7 @@ async function loadCode() {
   if (!$('#key').value) return;
   const j = await call('/api/admin/member-code', 'GET'); if (!j) return;
   const d = (c) => new Date(c.until).toLocaleDateString('fr-FR');
+  poser($('#mcnew'), j.code ? j.code.code : ''); poser($('#mcnew2'), j.code2 ? j.code2.code : '');
   $('#mcSt').textContent = [j.code ? 'Allié ' + j.code.code : '', j.code2 ? 'Porte-étendard ' + j.code2.code : ''].filter(Boolean).join(' · ') || 'aucun code';
   $('#mcinfo').innerHTML = `Allié : ${j.code ? `<b>${esc(j.code.code)}</b> jusqu'au ${d(j.code)}` : 'aucun code'}<br>Porte-étendard : ${j.code2 ? `<b>${esc(j.code2.code)}</b> jusqu'au ${d(j.code2)}` : (j.code2 === undefined ? 'serveur pas encore à jour' : 'aucun code')}<br><span class="muted">${j.supporters} soutien${j.supporters > 1 ? 's' : ''} actif${j.supporters > 1 ? 's' : ''}${j.etendards !== undefined ? `, dont ${j.etendards} Porte-étendard` : ''}</span>`;
 }
@@ -312,13 +329,12 @@ async function loadSupport() {
   document.querySelectorAll('[data-ign]').forEach((b) => b.onclick = async () => { const r = await call('/api/admin/support/assign', 'POST', { id: b.dataset.ign, action: 'ignore' }); if (r) { status(r.message, true); loadSupport(); } });
 }
 $('#key').addEventListener('change', loadSupport); loadSupport();
-async function loadNames() { if (!$('#key').value) return; const j = await call('/api/admin/names', 'GET'); if (j) $('#nmwords').value = (j.words || []).join(', '); }
+async function loadNames() { if (!$('#key').value) return; const j = await call('/api/admin/names', 'GET'); if (j) poser($('#nmwords'), (j.words || []).join(', ')); }
 $('#key').addEventListener('change', loadNames); loadNames();
-$('#nmsave').onclick = async () => { const r = await call('/api/admin/names', 'POST', { words: $('#nmwords').value }); if (r) { status(r.message, true); loadNames(); } };
+verrou($('#nmwords'), $('#nmsave'), async (v) => { const r = await call('/api/admin/names', 'POST', { words: v }); if (r) { status(r.message, true); setTimeout(loadNames); } return r; });
 $('#nmreset').onclick = async () => { const who = $('#nmwho').value.trim(); if (!who) return; const r = await call('/api/admin/names/reset', 'POST', { who }); if (r) { status(r.message, true); $('#nmwho').value = ''; } };
 $('#supsync').onclick = async () => { const r = await call('/api/admin/support/sync', 'POST', {}); if (r) { status(r.message, true); loadSupport(); loadCode(); } };
-$('#mcsave').onclick = async () => { const j = await call('/api/admin/member-code', 'POST', { code: $('#mcnew').value, tier: 1 }); if (j) { status(j.message, true); loadCode(); } };
-$('#mcsave2').onclick = async () => { const j = await call('/api/admin/member-code', 'POST', { code: $('#mcnew2').value, tier: 2 }); if (j) { status(j.message, true); loadCode(); } };
+[['#mcnew', '#mcsave', 1], ['#mcnew2', '#mcsave2', 2]].forEach(([i, b, tier]) => verrou($(i), $(b), async (v) => { const j = await call('/api/admin/member-code', 'POST', { code: v.toUpperCase(), tier }); if (j) { status(j.message, true); setTimeout(loadCode); } return j; }));
 $('#spec').onclick = async () => { if (!confirm('Lancer un boss spécial ?')) return; const j = await call('/api/admin/special', 'POST', {}); if (j) status(j.message, true); };
 $('#endDead').onclick = async () => { if (!confirm('Déclarer le boss vaincu et distribuer le butin ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'dead' }); if (j) status(`Boss vaincu : ${j.rewarded} joueur(s) récompensé(s).`, true); };
 $('#endFled').onclick = async () => { if (!confirm('Faire fuir le boss ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'fled' }); if (j) status('Le boss a fui.', true); };
