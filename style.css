@@ -970,3 +970,15 @@ svg.cg { overflow: visible; }
 /* prix des adhésions selon l'appareil */
 .sp-t em small { display: block; font-size: 12.5px; color: #a9b4c7; }
 .gui.sp .surc { display: block; margin-top: 10px; font-size: 13.5px; line-height: 1.45; padding: 9px 12px; font-weight: 500; color: #f0d9a8; background: #cda55c14; border: 1px solid #cda55c40; border-radius: 6px; }
+
+/* attente avant la course : jamais de décor ni de héros à moitié chargés */
+#run { position: relative; }
+#pch { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0a1120; opacity: 1; transition: opacity .35s; }
+#pch b { font: 600 26px var(--serif); color: #ecd195; letter-spacing: .03em; }
+#pch i { position: relative; overflow: hidden; width: 150px; height: 1.5px; background: #ffffff1c; }
+#pch i::after { content: ""; position: absolute; inset: 0; width: 45%; background: #e0b45c; animation: pch 1.1s ease-in-out infinite alternate; }
+#pch span { font-size: 13px; color: #a9b4c7; }
+#pch > * { opacity: 0; transition: opacity .2s; } #run.lent #pch > * { opacity: 1; }
+#run.pret #pch { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
+@keyframes pch { to { transform: translateX(122%); } }
+@media (prefers-reduced-motion: reduce) { #pch i::after { animation: none; width: 100%; } }
