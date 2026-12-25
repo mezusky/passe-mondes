@@ -1005,3 +1005,4 @@ body.reel #fight .atk, body.reel #fight #coach { display: none; }
 #volet .rg i { flex: none; width: 24px; font-variant-numeric: tabular-nums; } #volet .rg b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #volet .rg span { flex: none; }
 @media (min-width: 1100px) { #volet { align-items: center; } #volet .feuille { margin: auto; max-height: min(640px, 86%); padding: 10px 24px 20px; border: 1px solid #ffffff24; border-radius: 6px; } }
 #volet .rg + .tx { margin-top: 14px; } @media (max-width: 899px) { #volet .rg { padding-right: 0; scrollbar-gutter: auto; } }
+#volet .dedans { overflow-x: hidden; }
