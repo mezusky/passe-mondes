@@ -94,8 +94,8 @@
       <div>
         <div class="label" style="color:#ecd195">✦ Boss spécial</div>
         <div class="state" id="spState"><i class="dot"></i><span>…</span></div>
-        <button class="btn" id="spec" style="border-color:var(--L);color:var(--L)">✦ Boss spécial</button>
-        <span class="muted sm">XP ×2 (sans se cumuler avec un événement XP), un tirage de butin en plus, Éclat ×2. Le boss en cours devient spécial ; s'il n'y en a pas (ou si c'est un errant), Trésorus apparaît 12 h. Au plus un toutes les 2 semaines, jamais annoncé.</span>
+        <div class="row-btn"><button class="btn" id="spec" style="border-color:var(--L);color:var(--L)">✦ Boss spécial : Trésorus</button><button class="btn small" id="specGold">Version dorée du boss en cours</button><button class="btn small" id="specCancel">Annuler</button></div>
+        <span class="muted sm">XP ×2 (sans se cumuler avec un événement XP), un tirage de butin en plus, Éclat ×2. « Trésorus » : il apparaît 12 h tout de suite s'il n'y a pas de boss (un errant lui laisse la place), sinon il arrive juste après le boss en cours (une nouvelle vidéo attend qu'il soit fini). « Version dorée » : le boss en cours devient spécial. « Annuler » retire ce que tu as lancé. Au plus un toutes les 2 semaines, jamais annoncé.</span>
       </div>
     </div>
   </div>
@@ -335,7 +335,9 @@ verrou($('#nmwords'), $('#nmsave'), async (v) => { const r = await call('/api/ad
 $('#nmreset').onclick = async () => { const who = $('#nmwho').value.trim(); if (!who) return; const r = await call('/api/admin/names/reset', 'POST', { who }); if (r) { status(r.message, true); $('#nmwho').value = ''; } };
 $('#supsync').onclick = async () => { const r = await call('/api/admin/support/sync', 'POST', {}); if (r) { status(r.message, true); loadSupport(); loadCode(); } };
 [['#mcnew', '#mcsave', 1], ['#mcnew2', '#mcsave2', 2]].forEach(([i, b, tier]) => verrou($(i), $(b), async (v) => { const j = await call('/api/admin/member-code', 'POST', { code: v.toUpperCase(), tier }); if (j) { status(j.message, true); setTimeout(loadCode); } return j; }));
-$('#spec').onclick = async () => { if (!confirm('Lancer un boss spécial ?')) return; const j = await call('/api/admin/special', 'POST', {}); if (j) status(j.message, true); };
+$('#spec').onclick = async () => { if (!confirm('Lancer Trésorus, le boss spécial ?')) return; const j = await call('/api/admin/special', 'POST', { mode: 'next' }); if (j) { status(j.message, true); loadVideos(); } };
+$('#specGold').onclick = async () => { if (!confirm('Passer le boss en cours en version dorée (boss spécial) ?')) return; const j = await call('/api/admin/special', 'POST', { mode: 'gold' }); if (j) { status(j.message, true); refreshDash(); } };
+$('#specCancel').onclick = async () => { if (!confirm('Annuler le boss spécial ?')) return; const j = await call('/api/admin/special/cancel', 'POST', {}); if (j) { status(j.message, true); loadVideos(); } };
 $('#endDead').onclick = async () => { if (!confirm('Déclarer le boss vaincu et distribuer le butin ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'dead' }); if (j) status(`Boss vaincu : ${j.rewarded} joueur(s) récompensé(s).`, true); };
 $('#endFled').onclick = async () => { if (!confirm('Faire fuir le boss ?')) return; const j = await call('/api/admin/end', 'POST', { outcome: 'fled' }); if (j) status('Le boss a fui.', true); };
 $('#stats').onclick = async () => {
@@ -400,17 +402,26 @@ async function refreshDash() {
   // boss spécial
   const lastSp = (st && st.bosses || []).find((x) => x.special && x.arena === 'site');
   const days = lastSp ? (t - lastSp.startedAt) / 86400000 : null;
-  if (b && b.special) {
+  const sn = AUTO && AUTO.specialNext; const snName = sn ? (sn.kind === 'tresorus' ? 'Trésorus' : sn.kind) : '';
+  const gold = b && b.special && b.kind !== 'tresorus';
+  $('#specGold').disabled = !b || !!b.special || !!b.errant || !!sn;
+  $('#specCancel').disabled = !sn && !gold && !(lastSp && lastSp.kind !== 'tresorus' && lastSp.status !== 'active' && days < 4);
+  if (sn) {
+    $('#dSp').textContent = 'En attente'; $('#dSpS').textContent = `${snName} arrive après ${b ? b.name : 'ce boss'}`; setDot('#dSpDot', 'gold');
+    setState('#spState', 'gold', `<b>En attente :</b> ${esc(snName)} arrivera dès que ${b ? esc(b.name) : 'le boss en cours'} sera fini (à l'heure pile suivante). « Annuler » pour changer d'avis.`); $('#spec').disabled = true;
+  } else if (b && b.special) {
     $('#dSp').textContent = 'En cours'; $('#dSpS').textContent = `${b.name} est spécial`; setDot('#dSpDot', 'gold');
-    setState('#spState', 'gold', `<b>En cours :</b> ${esc(b.name)} est un boss spécial.`); $('#spec').disabled = true;
+    setState('#spState', 'gold', `<b>En cours :</b> ${esc(b.name)} est un boss spécial${gold ? ' (version dorée). « Annuler » le remet en boss normal.' : '.'}`); $('#spec').disabled = true;
   } else if (days !== null && days < 14) {
     const next = lastSp.startedAt + 14 * 86400000;
     $('#dSp').textContent = 'En pause'; $('#dSpS').textContent = `Prochain conseillé à partir du ${new Date(next).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`; setDot('#dSpDot', 'warn');
     setState('#spState', 'warn', `Dernier boss spécial il y a ${Math.floor(days)} jour${Math.floor(days) > 1 ? 's' : ''}. Prochain conseillé à partir du <b>${new Date(next).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</b>.`); $('#spec').disabled = false;
   } else {
     $('#dSp').textContent = 'Disponible'; $('#dSpS').textContent = lastSp ? `Dernier le ${new Date(lastSp.startedAt).toLocaleDateString('fr-FR')}` : 'Jamais utilisé pour l\'instant'; setDot('#dSpDot', 'gold');
-    setState('#spState', '', `Disponible. ${b ? (b.errant ? `L'errant ${esc(b.name)} laissera la place à Trésorus.` : `<b>Attention :</b> cliquer maintenant met ${esc(b.name)} en version dorée.`) : 'Trésorus apparaîtra pour 12 h.'}`); $('#spec').disabled = false;
+    setState('#spState', '', `Disponible. ${b ? (b.errant ? `L'errant ${esc(b.name)} laissera la place à Trésorus.` : `Trésorus arrivera juste après ${esc(b.name)}.`) : 'Trésorus apparaîtra pour 12 h.'}`); $('#spec').disabled = false;
   }
+  // ancien serveur (sans file d'attente du boss spécial) : on bloque ce qui ferait autre chose que prévu
+  if (AUTO && !('specialNext' in AUTO)) { $('#specCancel').disabled = true; if (b && !b.errant) $('#spec').disabled = true; }
   // communauté
   if (st) {
     $('#dPl').textContent = `${fmt(st.players)} héros`;
