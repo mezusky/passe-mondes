@@ -268,7 +268,8 @@ async function loadVideos(refresh) {
     html += `Dernière vidéo : <b>${esc(st.title)}</b><br>${fmt(st.views)} vues en ${st.hours < 48 ? st.hours + ' h' : Math.round(st.hours / 24) + ' jours'} · une de tes vidéos fait d'habitude ${fmt(st.median)} vues au total`
       + (pct !== null ? `<br><b style="color:${hot ? 'var(--L)' : 'var(--soft)'}">${hot ? `🔥 Elle cartonne : déjà ${pct} % d'une vidéo habituelle, en moins d'une semaine` : `${pct} % d'une vidéo habituelle pour l'instant`}</b>` : '');
   } else html += 'Pas encore de chiffres : clique sur Actualiser.';
-  if (j.pending) html += `<br><span class="muted">En attente : un boss pour « ${esc(j.pending.title)} » dès que le boss en cours est fini.</span>`;
+  const file = j.queue || (j.pending ? [j.pending] : []);
+  if (file.length || j.specialNext) html += `<br><b>File d'attente des boss</b><ol style="margin:4px 0 0;padding-left:20px" class="muted">${j.specialNext ? '<li>Trésorus, boss spécial (prioritaire)</li>' : ''}${file.map((v) => `<li>${esc(v.title)}</li>`).join('')}</ol>`;
   $('#vstats').innerHTML = html;
 }
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -408,7 +409,7 @@ async function refreshDash() {
   $('#specCancel').disabled = !sn && !gold && !(lastSp && lastSp.kind !== 'tresorus' && lastSp.status !== 'active' && days < 4);
   if (sn) {
     $('#dSp').textContent = 'En attente'; $('#dSpS').textContent = `${snName} arrive après ${b ? b.name : 'ce boss'}`; setDot('#dSpDot', 'gold');
-    setState('#spState', 'gold', `<b>En attente :</b> ${esc(snName)} arrivera dès que ${b ? esc(b.name) : 'le boss en cours'} sera fini (à l'heure pile suivante). « Annuler » pour changer d'avis.`); $('#spec').disabled = true;
+    setState('#spState', 'gold', `<b>En attente :</b> ${esc(snName)} arrivera dès que ${b ? esc(b.name) : 'le boss en cours'} sera fini, avant les boss de tes vidéos. « Annuler » pour changer d'avis.`); $('#spec').disabled = true;
   } else if (b && b.special) {
     $('#dSp').textContent = 'En cours'; $('#dSpS').textContent = `${b.name} est spécial`; setDot('#dSpDot', 'gold');
     setState('#spState', 'gold', `<b>En cours :</b> ${esc(b.name)} est un boss spécial${gold ? ' (version dorée). « Annuler » le remet en boss normal.' : '.'}`); $('#spec').disabled = true;
