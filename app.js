@@ -208,7 +208,7 @@
   document.querySelector('nav').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; const h = '#' + b.dataset.tab; if (location.hash === h) show(); else location.hash = h; });
   const nouveaute = (tab) => { // une nouveauté à la fois, discrète
     const e = $('#nouv'); const oui = tab === 'combat' && ME && !ME.recap && !store.get('pm_news_passage'); e.hidden = !oui; if (!oui) return;
-    e.innerHTML = '<span><b>Nouveau : le Passage.</b> Cours d\'un monde à l\'autre avec ton héros. <a href="#passage">Essayer</a></span><button type="button" aria-label="Fermer">×</button>'; const fin = () => { store.set('pm_news_passage', '1'); e.hidden = true; }; e.querySelector('button').onclick = fin; e.querySelector('a').onclick = fin;
+    e.innerHTML = '<span><b>Nouveau : le Passage.</b> <i>Cours d\'un monde à l\'autre avec ton héros. </i><a href="#passage">Essayer</a></span><button type="button" aria-label="Fermer">×</button>'; const fin = () => { store.set('pm_news_passage', '1'); e.hidden = true; }; e.querySelector('button').onclick = fin; e.querySelector('a').onclick = fin;
   };
   async function show() {
     const moi = ++tour; let tab = decodeURIComponent((location.hash || '#combat').slice(1));
@@ -299,6 +299,28 @@
     try { await navigator.clipboard.writeText(text); toast('Copié ! Colle-le où tu veux.'); } catch { toast('Copie impossible sur ce navigateur.'); }
   };
   const SITE = 'https://mezusky.github.io/passe-mondes/';
+  // PROCHAIN OBJECTIF : le but le plus proche du joueur (titres et cadres), montré quand il n'a plus rien à faire sur ce boss.
+  // Une seule lecture du Comptoir par boss et par état ; rien à entretenir, rien à perdre.
+  let but = ''; let butCle = '';
+  const objectif = (b) => {
+    if (!ME || !b) return ''; const cle = `${ME.id}:${b.id}:${b.status}`; if (butCle === cle) return but; butCle = cle; but = '';
+    api('/api/shop').then((s) => {
+      if (butCle !== cle) return; const vivant = b.status === 'active'; const nom = (c) => (c.type === 'frame' ? `le ${esc(c.name.replace(/^C/, 'c'))}` : `le titre «\u00a0${esc(c.name)}\u00a0»`);
+      const L = (s.cosmetics || []).filter((c) => !c.owned); const cout = (c) => c.price - (s.runes || 0);
+      const pret = L.filter((c) => c.unlocked && cout(c) <= 0).sort((x, y) => y.price - x.price)[0];
+      const troph = vivant && L.find((c) => c.key === `t_${b.kind}` && !c.unlocked);
+      const compte = L.filter((c) => !c.unlocked).map((c) => { const m = c.reqText.match(/^(\d+) (boss|objets|combats).*\(toi : (\d+)\)$/); return m && { c, n: +m[1], q: m[2], j: +m[3] }; }).filter((x) => x && x.n > x.j).sort((x, y) => (x.n - x.j) - (y.n - y.j) || x.n - y.n);
+      const orbis = L.filter((c) => c.unlocked && cout(c) > 0).sort((x, y) => cout(x) - cout(y))[0]; const G = compte[0];
+      const barre = (k) => `<span class="bb"><i style="width:${Math.max(3, Math.min(100, Math.round(k * 100)))}%"></i></span>`;
+      if (pret) but = `Tu peux prendre ${nom(pret)} pour ${fmt(pret.price)} orbis. <a href="#fiche">Voir ma fiche</a>`;
+      else if (troph) but = `S'il tombe, tu pourras prendre ${nom(troph)}.`;
+      else if (orbis && (!G || cout(orbis) <= 60 || G.n - G.j > 3)) but = `Encore ${fmt(cout(orbis))} orbis pour ${nom(orbis)}.${barre((s.runes || 0) / orbis.price)}`;
+      else if (G) { const r = G.n - G.j; const un = r > 1 ? 's' : ''; but = `Encore ${r} ${G.q === 'boss' ? `boss vaincu${un}` : G.q === 'objets' ? `objet${un} à trouver` : `combat${un} de 10 attaques`} pour débloquer ${nom(G.c)}.${barre(G.j / G.n)}`; }
+      if (but) { but = `<p class="but"><b>Prochain objectif</b>${but}</p>`; fxBut?.(); }
+    }).catch(() => { /* hors ligne : pas d'objectif, rien de cassé */ });
+    return '';
+  };
+  let fxBut = null;
   // Quand revenir : prochain boss (ou, sans information, la prochaine vidéo)
   const nextBoss = () => {
     if (BOSS?.file) return `<b>Le prochain boss arrive dans un instant.</b>${BOSS.file > 1 ? ` Et ${BOSS.file - 1 > 1 ? `${BOSS.file - 1} autres attendent` : 'un autre attend'} derrière.` : ''}`;
@@ -377,7 +399,7 @@
       if (X.attach({ stage: s, kind: b.kind, dead, enter, aura: b.special ? 'foudre' : b.rotationEndsAt && b.weakness ? b.weakness.el : null }) && ends) { mort = Date.now() + 1500; setTimeout(() => { mort = 0; if (!$('#fight').hidden) butin(); }, 1550); (b.status === 'dead' ? X.die : X.flee)(); }
       prevB = { id: b.id, status: b.status };
     };
-    fxHook = fx; loadFx(fx);
+    fxHook = fx; loadFx(fx); fxBut = () => { if (!$('#fight').hidden) render(); };
 
     const infos = (b) => { // une ligne ou deux sous la barre : seulement ce qui change le combat
       const o = []; const p = BOSS.prep; const R = DATA.rules; const alive = b.status === 'active';
@@ -404,9 +426,9 @@
       const alive = b.status === 'active'; const mine = mineOf(); const n = faites(); const fini = alive && n >= cap; const p = Math.max(0, b.hp / b.hpMax);
       $('#stage').hidden = false; ['.hp', '.nums'].forEach((s) => { $('#fight ' + s).hidden = false; });
       document.documentElement.style.setProperty('--w', FONDS[b.kind] || '#1a1c22');
-      setText('#nm', b.name); setText('#ti', b.title); const im = $('#im'); const src = bossImg(b.kind); if (im.dataset.s !== src) { im.dataset.s = src; im.src = src; im.alt = b.name; }
+      setText('#nm', b.name); setHtml('#ti', `<span>${esc(b.title)}</span>${alive && BOSS.file ? `<em>${BOSS.file > 1 ? `${BOSS.file} autres attendent` : 'Un autre attend'}</em>` : ''}`); const im = $('#im'); const src = bossImg(b.kind); if (im.dataset.s !== src) { im.dataset.s = src; im.src = src; im.alt = b.name; }
       const st = $('#stage').classList; st.toggle('dead', !alive); st.toggle('diving', !!b.diving); st.toggle('special', !!b.special); $('#fight').classList.toggle('dead', !alive);
-      setText('#tg', b.arena === 'test' ? (alive ? 'Boss de test' : b.status === 'dead' ? 'Vaincu' : 'Il s\'est enfui') : alive ? `${b.errant ? 'Errant' : 'Grand boss'}, encore\u00a0${duree(b.endsAt).replace(/ /g, '\u00a0')}${BOSS.file ? `, ${BOSS.file > 1 ? `${BOSS.file} autres attendent` : 'un autre attend'}` : ''}` : b.status === 'dead' ? 'Vaincu' : 'Il s\'est enfui');
+      setText('#tg', b.arena === 'test' ? (alive ? 'Boss de test' : b.status === 'dead' ? 'Vaincu' : 'Il s\'est enfui') : alive ? `${b.errant ? 'Errant' : 'Grand boss'}, encore\u00a0${duree(b.endsAt).replace(/ /g, '\u00a0')}` : b.status === 'dead' ? 'Vaincu' : 'Il s\'est enfui');
       $('#ha').style.transform = $('#hb').style.transform = `scaleX(${p})`; setText('#pv', `${fmt(Math.max(0, b.hp))} / ${fmt(b.hpMax)} PV`);
       const rang = ME ? (b.top || []).findIndex((q) => q.pseudo === ME.pseudo && q.attacks) : -1; setText('#cb', b.participants ? `${b.participants} joueur${b.participants > 1 ? 's' : ''}${rang >= 0 ? `, toi ${rang + 1}${rang ? 'e' : 'er'}` : ''}` : 'Classement et aide');
       $('#rt').hidden = !alive || reel(); if (alive) setHtml('#rt', `<span class="tr" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i < n ? 'ok' : ''}${i === 9 ? ' cap' : ''}"></i>`).join('')}</span><span><b>${n}</b> / ${cap} attaques${n >= DATA.rules.minAttacksForLoot ? ', butin assuré s\'il tombe' : `, encore ${DATA.rules.minAttacksForLoot - n} pour le butin`}</span>`);
@@ -418,8 +440,8 @@
       const sd = $('#side'); if (sd) { sd.hidden = !DESK.matches; if (DESK.matches) setHtml('#side', cote(b)); }
       const vd = $('#vid'); if (vd) { const vv = b.video ? { url: b.video.url, title: b.video.title, t: 'Réveillé par la vidéo' } : BOSS.latestVideo ? { url: `https://www.youtube.com/watch?v=${BOSS.latestVideo.id}`, title: BOSS.latestVideo.title, t: 'Dernière vidéo' } : null; const id = vv && vidId(vv.url); vd.hidden = !DESK.matches || !id; if (DESK.matches && id) setHtml('#vid', `<a href="${esc(vv.url)}" target="_blank" rel="noopener"><img src="${vidImg(id, 'hqdefault')}" alt=""><small>${vv.t}</small><b>${esc(vv.title)}</b><span class="yt">Regarder sur YouTube</span></a>`); }
       $('#fight').classList.toggle('fini', fini || !alive); $('#fait').hidden = !(fini || !alive);
-      if (fini) { const need = ME?.xpNext ? Math.max(0, ME.xpNext - ME.xp) : 0; setHtml('#fait', `<h2 class="cz">Tes ${cap} attaques sont faites</h2><p>${fmt(mine.damage)} dégâts. S'il tombe dans les ${duree(b.endsAt)} qui restent, tu reçois ton XP et ton butin, même absent.${BOSS.file ? ' Le boss suivant arrive juste après.' : ''}${need ? ` Encore ${fmt(need)} XP avant le niveau ${ME.level + 1}.` : ''}</p><div class="acts"><a class="bt or" href="#passage">Courir</a><button type="button" class="bt" data-f="renfort">Appeler du renfort</button></div>`); }
-      if (!alive) setHtml('#fait', `<h2 class="cz">${b.status === 'dead' ? 'Il est tombé' : b.errant ? 'L\'errant est reparti' : 'Il s\'est enfui'}</h2>${b.story ? `<p class="recit">${esc(b.story)}</p>` : `<p>${b.status === 'dead' ? 'L\'XP et le butin arrivent sur ta fiche.' : b.errant ? 'Tu gardes l\'XP de participation.' : 'Tu gardes ton XP, et il reviendra blessé.'}</p>`}<p>${nextBoss()}</p><div class="acts"><a class="bt or" href="#passage">Courir</a>${b.story ? '<button type="button" class="bt" data-f="recit">Partager</button>' : ''}</div>`);
+      if (fini) { const need = ME?.xpNext ? Math.max(0, ME.xpNext - ME.xp) : 0; setHtml('#fait', `<h2 class="cz">Tes ${cap} attaques sont faites</h2><p>${fmt(mine.damage)} dégâts. S'il tombe dans les ${duree(b.endsAt)} qui restent, tu reçois ton XP et ton butin, même absent.${need ? ` Encore ${fmt(need)} XP avant le niveau ${ME.level + 1}.` : ''}</p>${objectif(b)}<div class="acts"><a class="bt or" href="#passage">Courir</a><button type="button" class="bt" data-f="renfort">Appeler du renfort</button></div>`); }
+      if (!alive) setHtml('#fait', `<h2 class="cz">${b.status === 'dead' ? 'Il est tombé' : b.errant ? 'L\'errant est reparti' : 'Il s\'est enfui'}</h2>${b.story ? `<p class="recit">${esc(b.story)}</p>` : `<p>${b.status === 'dead' ? 'L\'XP et le butin arrivent sur ta fiche.' : b.errant ? 'Tu gardes l\'XP de participation.' : 'Tu gardes ton XP, et il reviendra blessé.'}</p>`}<p>${nextBoss()}</p>${objectif(b)}<div class="acts"><a class="bt or" href="#passage">Courir</a>${b.story ? '<button type="button" class="bt" data-f="recit">Partager</button>' : ''}</div>`);
       if (mine.attacks && !coachOn) store.set('pm_help_combat', '1'); coachOn = alive && !fini && !store.get('pm_help_combat');
       $('#coach').hidden = !coachOn; if (coachOn) setHtml('#coach', `<span>${COACH[coach]}</span><button type="button" id="coachnext">${coach < COACH.length - 1 ? 'Suivant' : 'Compris'}</button>`);
       fx();
@@ -531,8 +553,7 @@
     bouclier: { n: 'Bouclier', c: '#8fd4ff', e: ['Sans bouclier', '1 choc encaissé par monde'], s: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9.500C7.500 20 4 17 4 12V6z"/>' },
     chance: { n: '4e cœur', c: '#ff6b81', e: ['3 cœurs', '4 cœurs'], s: '<path d="M12 20S4 15 4 9a4.200 4.200 0 0 1 8-2 4.200 4.200 0 0 1 8 2c0 6-8 11-8 11z"/>' },
   };
-  const PIC = {}; Object.keys(PVS).forEach((k) => { const i = new Image(); i.onload = () => { PIC[k] = i.src; }; i.src = `img/passage/ic/p-${k}.webp`; });
-  const pico = (k) => PIC[k] ? `<img class="ic im ${k}" src="${PIC[k]}" alt="">` : `<svg class="ic ${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PVS[k].s}</svg>`;
+  const pico = (k) => PVS[k] ? `<img class="ic im ${k}" src="img/passage/ic/p-${k}.webp" alt="">` : `<svg class="ic ${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PVS[k].s}</svg>`;
   const prix = (k) => PAS.rules.powers[k][PAS.tal[k]]; const peut = (k) => PAS.on && ME && prix(k) !== undefined && (ME.runes || 0) >= prix(k);
   const achetable = () => { const k = Object.keys(PVS).filter(peut).sort((x, y) => prix(x) - prix(y))[0]; return k ? { k, c: PVS[k].c, svg: pico(k) } : null; };
   let choisi = null;
