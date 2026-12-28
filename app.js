@@ -341,7 +341,7 @@
     try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; } } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); toast('Copié ! Colle-le où tu veux.'); } catch { toast('Copie impossible sur ce navigateur.'); }
   };
-  const SITE = 'https://mezusky.github.io/passe-mondes/';
+  const SITE = 'https://mezusky.com/passe-mondes/';
   // PROCHAIN OBJECTIF : le but le plus proche du joueur (titres et cadres), montré quand il n'a plus rien à faire sur ce boss.
   // Une seule lecture du Comptoir par boss et par état ; rien à entretenir, rien à perdre.
   let but = ''; let butCle = '';

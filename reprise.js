@@ -2,7 +2,7 @@
    Sur l'ancienne adresse, on envoie la personne sur la nouvelle avec ce que son navigateur avait gardé.
    Tout passe après le # de l'adresse : ce n'est jamais envoyé à un serveur, et c'est effacé dès l'arrivée. */
 (() => {
-  const SUIVRE = false; // passe à true quand les nouvelles adresses sont vérifiées
+  const SUIVRE = true; // passe à true quand les nouvelles adresses sont vérifiées
   const h = location.hostname, MT = /^(mt-|villa-)/, MZ = /^(mz-|guilde_)/, PAS = /^(mz-repris|mt-repris|guilde_tw_state|guilde_dc_state|guilde_admin|mz-retour|mz-ou|mt-essai)/;
   const code = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const lit = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
