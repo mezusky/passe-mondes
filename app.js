@@ -23,6 +23,47 @@
     if (!r.ok) { const e = new Error(j.error || 'Erreur réseau'); e.status = r.status; throw e; }
     return j;
   }
+  // Notification « un boss est là » : seulement si le joueur la demande (lien après ses 30 attaques ou menu du compte).
+  // Une par grand boss, jamais pour les errants. Sur iPhone, il faut d'abord ajouter le site à l'écran d'accueil (règle d'Apple).
+  const PUSH = { ok: 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window, key: null, on: false, busy: false,
+    ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+    app: (() => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch { return false; } })() };
+  const pushBloque = () => PUSH.ok && Notification.permission === 'denied';
+  const pushPossible = () => !!(PUSH.key && ME && !PUSH.on && !pushBloque());
+  const u8 = (b64) => { const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (b64.length % 4)) % 4)); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
+  async function pushInit() { // une fois par visite : le serveur sait-il envoyer ? ce navigateur est-il déjà abonné ?
+    if (!PUSH.ok || !token || PUSH.key) return;
+    try { PUSH.key = (await api('/api/push/key')).key; } catch { return; } // ancien serveur : la fonction reste cachée
+    try {
+      const reg = await navigator.serviceWorker.getRegistration('./'); const sub = reg && await reg.pushManager.getSubscription();
+      if (sub && Notification.permission === 'granted') { PUSH.on = true; api('/api/push/sub', { method: 'POST', body: { endpoint: sub.endpoint } }).catch(() => {}); }
+    } catch { /* */ }
+  }
+  async function pushSet(on) {
+    if (PUSH.busy || !PUSH.key || !ME) return; PUSH.busy = true;
+    try {
+      if (on) {
+        if (await Notification.requestPermission() !== 'granted') { toast('Notifications refusées : tu peux les autoriser dans les réglages du navigateur.'); return; }
+        const reg = await navigator.serviceWorker.register('sw.js', { scope: './' }); await navigator.serviceWorker.ready;
+        const sub = (await reg.pushManager.getSubscription()) || await Promise.race([reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(PUSH.key) }), new Promise((_, ko) => setTimeout(() => ko(new Error('délai')), 20000))]);
+        await api('/api/push/sub', { method: 'POST', body: { endpoint: sub.endpoint } });
+        PUSH.on = true; toast('C\'est noté : tu seras prévenu à l\'arrivée du prochain grand boss.');
+      } else {
+        const reg = await navigator.serviceWorker.getRegistration('./'); const sub = reg && await reg.pushManager.getSubscription();
+        if (sub) { await api('/api/push/sub', { method: 'POST', body: { endpoint: sub.endpoint, enable: false } }).catch(() => {}); await sub.unsubscribe(); }
+        PUSH.on = false; toast('Notifications coupées.');
+      }
+    } catch (e) { toast(e.status ? e.message : 'Ce navigateur n\'a pas pu activer les notifications.'); } finally { PUSH.busy = false; }
+  }
+  const pushLien = () => pushPossible() ? '<p class="ntf"><button type="button" class="lnk" data-f="notif">🔔 Me prévenir quand un boss arrive</button></p>'
+    : ME && PUSH.ios && !PUSH.app && !PUSH.ok ? '<p class="ntf muted">🔔 Pour être prévenu des boss : Partager, puis « Sur l\'écran d\'accueil ».</p>' : '';
+  const pushLigne = () => {
+    if (!ME) return '';
+    if (PUSH.ios && !PUSH.app && PUSH.ok === false) return '<div class="muted" style="font-size:12px">🔔 Pour être prévenu des boss sur iPhone : bouton Partager, puis « Sur l\'écran d\'accueil ».</div>';
+    if (!PUSH.key) return '';
+    if (pushBloque()) return '<div class="muted" style="font-size:12px">🔔 Notifications bloquées dans les réglages du navigateur.</div>';
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px"><span>🔔 Me prévenir quand un boss arrive</span><button class="lnk" id="pushb">${PUSH.on ? 'Couper' : 'Activer'}</button></div>`;
+  };
   // Fêtes des Mondes : versions de fête de certains boss, du 23/12/2026 au 01/01/2027 inclus (heure de Paris). Image absente = image normale.
   const FETES = { kinds: ['king-congele', 'jurassic-pork', 'pandastre', 'chatastrophe', 'codzilla', 'tresorus'], from: Date.UTC(2026, 11, 22, 23), to: Date.UTC(2027, 0, 1, 23) };
   const bossImg = (kind) => { const t = Date.now(); return (t >= FETES.from && t < FETES.to && FETES.kinds.includes(kind)) ? `img/boss/${kind}-fetes.webp` : `img/boss/${kind}.webp`; };
@@ -58,7 +99,7 @@
   async function loadMe() {
     if (!token) { ME = null; return null; }
     try { ME = (await api('/api/me')).me; } catch (e) { if (e.status === 401) { token = null; store.del('guilde_token'); } ME = null; }
-    paintAcct();
+    paintAcct(); if (ME) pushInit();
     return ME;
   }
   async function ensurePlayer() {
@@ -66,7 +107,7 @@
     const pseudo = 'Aventurier ' + Math.floor(1000 + Math.random() * 9000);
     const r = await api('/api/player', { method: 'POST', body: { pseudo, hero: 'garcon' } });
     token = r.token; store.set('guilde_token', token); ME = r.me; justCreated = true;
-    paintAcct();
+    paintAcct(); pushInit();
     return ME;
   }
   let justCreated = false;
@@ -183,10 +224,12 @@
         ? `<details class="acc-sec"><summary><span class="sav ok">● Sauvegardé</span><span class="muted" style="font-size:12px">${links.join(', ')}</span></summary><div class="acc-body"><span class="muted" style="font-size:12px">Ajouter une autre connexion :</span>${authBlock(m, true)}${PRIVACY_NOTE}</div></details>`
         : `<div class="acc-warn"><span class="sav">● Pas encore sauvegardé</span><span class="muted" style="font-size:12px">Connecte-toi en un clic pour le garder sur tous tes appareils.</span>${authBlock(m, true)}${PRIVACY_NOTE}</div>`}
       ${supportBlock(m)}
+      ${pushLigne()}
       <div class="acc-foot"><button class="lnk" id="shc">Code de récupération</button><button class="lnk" id="logout">Se déconnecter</button></div><div id="rcv"></div>
       <div class="muted" style="font-size:11.5px"><a href="vie-privee.html">Vie privée</a> · <a href="#" id="del">Supprimer mon héros</a></div>`;
     mountAuth(true);
     $('#gofiche').addEventListener('click', () => openAcct(false));
+    $('#pushb')?.addEventListener('click', async () => { await pushSet(!PUSH.on); renderAcct(); show(); });
     $('#dccopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText('MEZU ' + m.pseudo); toast('Copié : colle-le dans le message de ton don.'); } catch { toast('MEZU ' + m.pseudo); } });
     $('#mcb')?.addEventListener('click', async () => { try { const r = await api('/api/me/member-code', { method: 'POST', body: { code: $('#mcode').value } }); toast(r.message); await loadMe(); renderAcct(); show(); } catch (e) { toast(e.message); } });
     $('#shc').addEventListener('click', () => { $('#rcv').innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:4px">Garde-le pour toi : il donne accès à ton héros.</div><code class="k" style="font-size:12px;word-break:break-all;letter-spacing:0">${esc(token)}</code>`; });
@@ -440,8 +483,8 @@
       const sd = $('#side'); if (sd) { sd.hidden = !DESK.matches; if (DESK.matches) setHtml('#side', cote(b)); }
       const vd = $('#vid'); if (vd) { const vv = b.video ? { url: b.video.url, title: b.video.title, t: 'Réveillé par la vidéo' } : BOSS.latestVideo ? { url: `https://www.youtube.com/watch?v=${BOSS.latestVideo.id}`, title: BOSS.latestVideo.title, t: 'Dernière vidéo' } : null; const id = vv && vidId(vv.url); vd.hidden = !DESK.matches || !id; if (DESK.matches && id) setHtml('#vid', `<a href="${esc(vv.url)}" target="_blank" rel="noopener"><img src="${vidImg(id, 'hqdefault')}" alt=""><small>${vv.t}</small><b>${esc(vv.title)}</b><span class="yt">Regarder sur YouTube</span></a>`); }
       $('#fight').classList.toggle('fini', fini || !alive); $('#fait').hidden = !(fini || !alive);
-      if (fini) { const need = ME?.xpNext ? Math.max(0, ME.xpNext - ME.xp) : 0; setHtml('#fait', `<h2 class="cz">Tes ${cap} attaques sont faites</h2><p>${fmt(mine.damage)} dégâts. S'il tombe dans les ${duree(b.endsAt)} qui restent, tu reçois ton XP et ton butin, même absent.${need ? ` Encore ${fmt(need)} XP avant le niveau ${ME.level + 1}.` : ''}</p>${objectif(b)}<div class="acts"><a class="bt or" href="#passage">Courir</a><button type="button" class="bt" data-f="renfort">Appeler du renfort</button></div>`); }
-      if (!alive) setHtml('#fait', `<h2 class="cz">${b.status === 'dead' ? 'Il est tombé' : b.errant ? 'L\'errant est reparti' : 'Il s\'est enfui'}</h2>${b.story ? `<p class="recit">${esc(b.story)}</p>` : `<p>${b.status === 'dead' ? 'L\'XP et le butin arrivent sur ta fiche.' : b.errant ? 'Tu gardes l\'XP de participation.' : 'Tu gardes ton XP, et il reviendra blessé.'}</p>`}<p>${nextBoss()}</p>${objectif(b)}<div class="acts"><a class="bt or" href="#passage">Courir</a>${b.story ? '<button type="button" class="bt" data-f="recit">Partager</button>' : ''}</div>`);
+      if (fini) { const need = ME?.xpNext ? Math.max(0, ME.xpNext - ME.xp) : 0; setHtml('#fait', `<h2 class="cz">Tes ${cap} attaques sont faites</h2><p>${fmt(mine.damage)} dégâts. S'il tombe dans les ${duree(b.endsAt)} qui restent, tu reçois ton XP et ton butin, même absent.${need ? ` Encore ${fmt(need)} XP avant le niveau ${ME.level + 1}.` : ''}</p>${objectif(b)}${pushLien()}<div class="acts"><a class="bt or" href="#passage">Courir</a><button type="button" class="bt" data-f="renfort">Appeler du renfort</button></div>`); }
+      if (!alive) setHtml('#fait', `<h2 class="cz">${b.status === 'dead' ? 'Il est tombé' : b.errant ? 'L\'errant est reparti' : 'Il s\'est enfui'}</h2>${b.story ? `<p class="recit">${esc(b.story)}</p>` : `<p>${b.status === 'dead' ? 'L\'XP et le butin arrivent sur ta fiche.' : b.errant ? 'Tu gardes l\'XP de participation.' : 'Tu gardes ton XP, et il reviendra blessé.'}</p>`}<p>${nextBoss()}</p>${objectif(b)}${pushLien()}<div class="acts"><a class="bt or" href="#passage">Courir</a>${b.story ? '<button type="button" class="bt" data-f="recit">Partager</button>' : ''}</div>`);
       if (mine.attacks && !coachOn) store.set('pm_help_combat', '1'); coachOn = alive && !fini && !store.get('pm_help_combat');
       $('#coach').hidden = !coachOn; if (coachOn) setHtml('#coach', `<span>${COACH[coach]}</span><button type="button" id="coachnext">${coach < COACH.length - 1 ? 'Suivant' : 'Compris'}</button>`);
       fx();
@@ -525,6 +568,7 @@
       const so = e.target.closest('#side [data-o]'); if (so) { volet(so.dataset.o); return; }
       const f = e.target.closest('[data-f]')?.dataset.f; const b = BOSS.boss;
       if (f === 'recit') share(`${b.story}\n${SITE}`);
+      if (f === 'notif') { pushSet(true).then(render); return; }
       if (f === 'renfort') { const left = Math.max(1, Math.ceil((b.hp / b.hpMax) * 100)); const n = Math.max(1, Math.round(left / 10)); share(`⚔️ Passe-Mondes : ${fmt(mineOf().damage)} dégâts sur ${b.name} !\n${'🟥'.repeat(n)}${'⬛'.repeat(10 - n)} il lui reste ${left} % de vie\nTu viens le finir avec nous ?\n${SITE}`); }
     }, o);
     render(); butin();
