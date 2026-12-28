@@ -427,7 +427,7 @@ async function refreshDash() {
   if (st) {
     $('#dPl').textContent = `${fmt(st.players)} héros`;
     const bd = st.bossesDone || {}; const back = Object.entries(bd).filter(([k]) => Number(k) >= 2).reduce((a, [, n]) => a + n, 0);
-    $('#dPlS').textContent = `${fmt(st.active7d)} actifs cette semaine · ${back} revenu${back > 1 ? 's' : ''} sur 2 boss ou plus · Passage : ${fmt(st.passage ? st.passage.runs : 0)} course${st.passage && st.passage.runs > 1 ? 's' : ''}`;
+    $('#dPlS').textContent = `${fmt(st.active7d)} actifs cette semaine · ${back} revenu${back > 1 ? 's' : ''} sur 2 boss ou plus · Passage : ${fmt(st.passage ? st.passage.runs : 0)} course${st.passage && st.passage.runs > 1 ? 's' : ''}${st.push != null ? ` · 🔔 ${fmt(st.push)} prévenu${st.push > 1 ? 's' : ''}` : ''}`;
   }
   // interrupteurs
   const live = tw && tw.boss && tw.boss.status === 'active';
