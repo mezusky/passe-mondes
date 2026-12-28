@@ -152,6 +152,10 @@
   </div></details>
 
   <div class="grp">Tests</div>
+  <details class="card sec" id="secTr"><summary><span class="row-btn"><h2>Traductions signalées</h2><span class="muted sm" id="trSt"></span></span></summary><div class="in">
+    <div class="row"><span class="muted sm">Envoyées depuis l'extension</span><span class="row-btn"><button class="btn small" id="trcop">Copier tout pour Claude</button><button class="btn small" id="trvid">Tout retirer</button><button class="btn small" id="trref">Actualiser</button></span></div>
+    <div id="trlist" class="soft" style="font-size:14px">Entre ta clé admin pour voir les signalements.</div>
+  </div></details>
   <details class="card sec" id="secHero"><summary><span class="row-btn"><h2>Mon héros de test</h2><span class="muted sm" id="heroSt"></span></span></summary><div class="in">
     <div class="row"><span class="muted sm">Réglages du héros de cet appareil</span><a class="muted" style="font-size:12px" href="index.html#fiche">Voir ma fiche</a></div>
     <div id="hero" class="soft" style="font-size:14px">Chargement…</div>
@@ -301,6 +305,17 @@ $('#shwatch').onclick = async () => { const r = await call('/api/admin/shield/wa
 $('#key').addEventListener('change', loadShield); loadShield();
 $('#shref').onclick = loadShield;
 $('#shadd').onclick = async () => { const r = await call('/api/admin/shield', 'POST', { domain: $('#shnew').value, action: 'block', note: 'Ajouté à la main' }); if (r) { status(r.message, true); $('#shnew').value = ''; loadShield(); } };
+let TR = [];
+async function loadTrad() {
+  if (!$('#key').value) return;
+  const j = await call('/api/admin/trad', 'GET'); if (!j) return; TR = j.items;
+  $('#trSt').textContent = TR.length ? `${TR.length} à relire` : 'rien en attente';
+  $('#trlist').innerHTML = TR.length ? TR.map((x) => `<div style="padding:9px 0;border-bottom:1px solid var(--line)"><div class="muted">${esc(x.en)}</div><div>${esc(x.fr)}</div>${x.mieux ? `<div><b>Proposé : ${esc(x.mieux)}</b></div>` : ''}<div class="row"><a class="muted sm" href="${esc(x.page)}" target="_blank" rel="noopener noreferrer">${esc(x.page.replace(/^https:\/\/(www\.)?/, '').slice(0, 60))}</a><span class="row-btn">${x.n > 1 ? `<span class="muted sm">${x.n} fois</span>` : ''}<button class="btn small" data-tr="${+x.id}">Retirer</button></span></div></div>`).join('') : 'Aucun signalement.';
+  document.querySelectorAll('[data-tr]').forEach((b) => b.onclick = async () => { const r = await call('/api/admin/trad', 'POST', { ids: [+b.dataset.tr] }); if (r) { status(r.message, true); loadTrad(); } });
+}
+$('#trref').onclick = loadTrad; $('#key').addEventListener('change', loadTrad); loadTrad();
+$('#trcop').onclick = async () => { if (!TR.length) return status('Rien à copier.', false); try { await navigator.clipboard.writeText('Traductions signalées par les joueurs :\n\n' + TR.map((x) => `EN : ${x.en}\nFR : ${x.fr}${x.mieux ? '\nProposé : ' + x.mieux : ''}\nPage : ${x.page} (${x.n} fois)`).join('\n\n')); status('Liste copiée.', true); } catch { status('Copie impossible.', false); } };
+$('#trvid').onclick = async () => { if (!TR.length || !confirm(`Retirer les ${TR.length} signalements affichés ?`)) return; const r = await call('/api/admin/trad', 'POST', { ids: TR.map((x) => x.id) }); if (r) { status(r.message, true); loadTrad(); } };
 async function loadCode() {
   if (!$('#key').value) return;
   const j = await call('/api/admin/member-code', 'GET'); if (!j) return;
