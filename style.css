@@ -1031,3 +1031,8 @@ body.reel #fight .atk, body.reel #fight #coach { display: none; }
 #fait .ntf { margin: 10px 0 0; font-size: 13px; }
 #fait .ntf .lnk { min-height: 36px; font-size: 13.5px; color: #d3dae6; }
 #fait .ntf.muted { color: var(--muted, #9aa3b2); }
+
+/* Étoiles des objets */
+.etl { display: block; font-size: 11px; line-height: 1.2; letter-spacing: 1px; color: #ecd195; white-space: nowrap; }
+.pk .etl, .slot .etl { display: block; }
+.etl u { text-decoration: none; color: #ffffff24; }
