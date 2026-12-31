@@ -22,7 +22,7 @@
     const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Erreur');
     localStorage.setItem('guilde_token', j.token); localStorage.removeItem('guilde_tw_state');
     const ret = Number(localStorage.getItem('mz-retour')); localStorage.removeItem('mz-retour'); // connexion lancée depuis le hub il y a moins de 10 min : on y retourne
-    const ou = localStorage.getItem('mz-ou') === '/test/' ? '/test/#mon-espace' : '/#compte'; localStorage.removeItem('mz-ou'); // version de test du hub
+    const de = localStorage.getItem('mz-ou') || '', ou = de === '/test/' ? '/test/#mon-espace' : de.startsWith('/en/') ? '/en/#compte' : '/#compte'; localStorage.removeItem('mz-ou'); // version de test du hub
     location.replace(Date.now() - ret < 600000 ? ou : 'index.html#fiche');
   } catch (e) { m.textContent = 'Connexion impossible : ' + e.message; }
 })();
